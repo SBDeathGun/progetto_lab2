@@ -1,0 +1,16 @@
+CC = gcc
+FLAGS = -std=c11 -Wall -g -pthread -O3
+LDLIBS = -pthread -lm
+
+EXEC = msf.out
+
+all:$(EXEC)
+
+%.out: %.o libfinale.a
+	$(CC) $(FLAGS) -o $@ $^ $(LDLIBS) && rm -f *.o
+
+libfinale.a: mialib.o 
+	ar rcs $@ $^
+
+%.o: %.c %.h
+	$(CC) $(FLAGS) -c $< -o $@
