@@ -9,7 +9,7 @@ all:$(EXEC)
 %.out: %.o libfinale.a
 	$(CC) $(FLAGS) -o $@ $^ $(LDLIBS) && rm -f *.o
 
-libfinale.a: mialib.o 
+libfinale.a: mialib.o prodconsfunction.o grafofunction.o
 	ar rcs $@ $^
 
 %.o: %.c %.h

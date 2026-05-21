@@ -28,6 +28,7 @@ void xperror(int en, char *msg);
 
 // operazioni su FILE *
 FILE *xfopen(const char *path, const char *mode, int linea, char *file);
+void xfclose(FILE* stream, int linea, char *file);
 
 // operazioni su file descriptors
 void xclose(int fd, int linea, char *file);

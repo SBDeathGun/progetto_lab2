@@ -39,9 +39,10 @@ ternaoperazione* pop(buffer_condiviso* buffer){
 
 }
 
-void thread_routine(void* tmp){
+void* thread_routine(void* tmp){
     buffer_condiviso* buffer = (buffer_condiviso*)(tmp);
     ternaoperazione* terna;
+    char* output = xmalloc(sizeof(char)*50,LINEA);
     while(true){
         terna=pop(buffer);
         switch (terna->operazione)
@@ -53,18 +54,19 @@ void thread_routine(void* tmp){
             break;
         case 1:
             if(cancella_arco(buffer->grafo,terna->u,terna->v)==-1){
-                printf("- %d %d 0",terna->u,terna->v);
+                sprintf(output,"- %d %d 0",terna->u,terna->v);
             }else{
-                printf("- %d %d %d %d %d",terna->u,terna->v,
+                sprintf(output, "- %d %d %d %d %ld",terna->u,terna->v,
                                           buffer->grafo->numeroarchi,buffer->grafo->numCoCo,buffer->grafo->costoMSF);
             }
+            printf(output);
         default:
             break;
         }
-        
-        
+        free(terna);
     }
-    xpthread_exit(0);
+    free(output);
+    pthread_exit(0);
 }
 
 
@@ -77,7 +79,6 @@ void consumer_routine(grafo_t* grafo, char* nomefile,int numero_thread,int numer
     }
 
     FILE* fileoperazioni = xfopen(nomefile,"r",LINEA);
-    int size = 0;
     char operazione;
     int u, v;
     while(fscanf(fileoperazioni,"%c %d %d",&operazione,&u,&v)){
@@ -97,5 +98,5 @@ void consumer_routine(grafo_t* grafo, char* nomefile,int numero_thread,int numer
 
     buffer_condiviso_destroy(buffer);
     free(threads);
-    xfclose(fileoperazioni);
+    xfclose(fileoperazioni,LINEA);
 }
