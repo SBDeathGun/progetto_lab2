@@ -1,5 +1,6 @@
 #object files
 *.o
+*.a
 #executible files
 *.out
 #logging file
