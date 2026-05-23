@@ -1,4 +1,4 @@
-#define _GNU_SOURCE   // permette di usare estensioni GNU
+#define _GNU_SOURCE    // permette di usare estensioni GNU
 #define LINEA __LINE__,__FILE__
 #include <stdio.h>    // permette di usare scanf printf etc ...
 #include <stdlib.h>   // conversioni stringa exit() etc ...
@@ -44,13 +44,13 @@ int xpthread_mutex_init(pthread_mutex_t *restrict mutex, const pthread_mutexattr
 int xpthread_mutex_destroy(pthread_mutex_t *mutex, int linea, char *file);
 int xpthread_mutex_lock(pthread_mutex_t *mutex, int linea, char *file);
 int xpthread_mutex_unlock(pthread_mutex_t *mutex, int linea, char *file);
-
+/*
 // barrier
 int xpthread_barrier_init(pthread_barrier_t *restrict barrier, const pthread_barrierattr_t *restrict attr, 
                           unsigned int count, int linea, char *file);
 int xpthread_barrier_destroy(pthread_barrier_t *barrier, int linea, char *file);
 int xpthread_barrier_wait(pthread_barrier_t *barrier, int linea, char *file);
-
+*/
 // condition variables
 int xpthread_cond_init(pthread_cond_t *restrict cond, const pthread_condattr_t *restrict attr, int linea, char *file);
 int xpthread_cond_destroy(pthread_cond_t *cond, int linea, char *file);

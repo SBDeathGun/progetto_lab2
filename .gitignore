@@ -5,3 +5,10 @@
 *.out
 #logging file
 *.txt
+
+*.mm
+*.mp
+*.gr
+file_prove/
+
+

@@ -1,35 +1,44 @@
-#include <stdbool.h>
-#include <pthread.h>
+#include "mialib.h"
 #include "grafofunction.h"
 
-typedef struct ternaoperazione
+typedef struct operazione_t
 {
     int operazione;
     int u;
     int v;
-}ternaoperazione;
+    int w;
+}operazione_t;
 
 
 
 typedef struct {
     grafo_t* grafo;
-    int buffersize;
-    ternaoperazione** buffer;
+    operazione_t** buffer;
     int last;
     int front;
+    int buffer_size;
     pthread_mutex_t buffer_lock;
     sem_t free_slots;
     sem_t data_item;
 }buffer_condiviso;
 
-buffer_condiviso* buffer_condiviso_init(grafo_t* grafo,int numero_mutex_hash);
+//inizializza il buffer conviso dai thread
+buffer_condiviso* buffer_condiviso_init(grafo_t* grafo,int buffersize);
 
-bool buffer_condiviso_destroy(buffer_condiviso* buffer);
+//distrugge buffer condiviso
+void buffer_condiviso_destroy(buffer_condiviso* buffer);
 
-ternaoperazione* ternaoperazione_init(char operazione,int u,int v);
+//inizializza l'operazione che deve essere inserita nel buffer
+operazione_t* operazione_init(char operazione,int u,int v, int w);
 
+//funzione che esegue il thread
 void* thread_routine(void* tmp);
 
-void consumer_routine(grafo_t* grafo, char* nomefile,int numero_thread,int numero_mutex_hash);
+//funzione che esegue il main
+void producer_routine(grafo_t* grafo, char* nomefile,int numero_thread,int numero_mutex_hash);
 
-void push(buffer_condiviso* buffer,ternaoperazione* element);
+//operazione per inserire nel buffer
+void push(buffer_condiviso* buffer,operazione_t* element);
+
+//operazione per rimuovere dal buffer
+operazione_t* pop(buffer_condiviso* buffer);
