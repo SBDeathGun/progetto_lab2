@@ -1,4 +1,3 @@
-#include <math.h>
 #include "mialib.h"
 
 
@@ -29,20 +28,26 @@ typedef struct grafo_t{
     int numero_nodi;
 } grafo_t;
 
+typedef struct dsnode{
+    struct dsnode* parent;
+    int rank;
+}dsnode;
+
+
 //inizializza la struct grafo_t prendendo i nodi e gli archi da un file
-grafo_t* grafo_init(char* nomefile,int hashsize,int numero_mutex_hashmap);
+grafo_t* grafo_init(int hashsize,int numero_mutex_hashmap);
 
 //libera la memoria dalla struct grafo_t
 void grafo_destroy(grafo_t* grafo);
 
 //inizializza la struct arco (non serve la destroy perche' sono solo interi)
-arco_t* arco_init(int u,int v,int weight);
+arco_t* arco_init(int u,int v,int weight,bool msf);
 
 //inizializza la struct elemento (non serve la destroy perche' sono solo interi)
-elemento* elemento_init (int id,int w);
+elemento* elemento_init (int id,int w, bool msf);
 
-//calcola la minimun spanning forest del grafo tramite kruskal
-void msf(grafo_t* grafo);
+//poplazione grafo + calcolo della minimun spanning forest tramite kruskal
+void msf(grafo_t* grafo,char* nomefile);
 
 /*cancella l'arco aggiornando componenti connesse hasmap e vicini e ricalcola la msf 
 ritorna 0 se e' stato cancellato un arco o -1 se l'arco non esiste*/
@@ -63,11 +68,17 @@ void mutex_destroy(pthread_mutex_t* mutexarr,int size);
 
 //~funzioni vicini
 
+elemento** vicini_init(int numero_nodi);
+
 //inserisce elemento tra i vicini di un nodo in entrambe le liste
-void vicini_put(elemento** vicini, int u, int v, int w);
+void vicini_put(elemento** vicini, int u, int v, int w, bool msf);
+
+void vicini_put_aux(elemento** vicini, int u, int v, int w, bool msf);
 
 //rimuove elemento dai vicini di un nodo in entrambe le liste
 bool vicini_remove(elemento** vicini, int u, int v);
+
+bool vicini_remove_aux(elemento** vicini, int u, int v);
 
 void vicini_destroy(elemento** vicini,int size);
 
@@ -77,19 +88,35 @@ void vicini_destroy(elemento** vicini,int size);
 int hash_fun(int u, int v,int hashsize);
 
 //inserisce arco nell'hashmap risolvendo le collisioni tramite LL inserimento sempre in testa
-void hash_put(arco_t** gHash, int hash_size, int u, int v,int w);
+void hash_put(arco_t** gHash, int hash_size, int u, int v,int w, bool msf);
 
 //rimuove arco nell'hashmap
+
+arco_t** hash_init(int hash_size);
+
 bool hash_remove(arco_t** gHash, int hash_size, int u, int v);
 
-elemento* hash_find(arco_t** gHash, int hash_size, int u, int v){
-
-}
+arco_t* hash_find(arco_t** gHash, int hash_size, int u, int v);
 
 void hashmap_destroy(arco_t ** gHash,int hash_size);
 
-//~funzioni componenti connesse
+//~funzioni min_heap
 
-//controlla l'arco inserito e aggiorna le componenti connesse unendo set oppure separando set
-//(non serve la destroy perche' e' un array di interi)
-void componenti_connessi_put(int* cCon,int* numero_di_cCon, int u,int v);
+void min_heap_push(operazione_t** heap,int size, operazione_t* op);
+
+operazione_t* min_heap_pop(operazione_t** heap);
+
+
+//~funzioni disjoint-sets
+
+//crea un set per il nodo
+dsnode* makeset(int u);
+
+//cerca a che set appartiene il nodo e in piu' comprime il path facendo in modo che il nodo punti direttamente alla root
+dsnode* findset(dsnode* u);
+
+//unisce i set facendo in modo che la root col minore rank punti alla root col maggiore rank
+void mergesets(dsnode* u, dsnode* v);
+
+void set_destroy(dsnode** dsset, int size);
+

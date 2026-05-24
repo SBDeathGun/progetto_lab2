@@ -1,5 +1,4 @@
 #include "mialib.h"
-
 // collezione di chiamate a funzioni di sistema con controllo output
 // i prototipi sono in xerrori.h
 
@@ -57,18 +56,6 @@ void xfclose(FILE* stream, int linea, char *file){
     	fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
     	exit(1);
   	}
-}
-
-
-// ----------- operazioni su file descriptors
-void xclose(int fd, int linea, char *file) {
-	int e = close(fd);
-	if(e!=0) {
-		perror("Errore chiusura file descriptor");
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return;
 }
 
 
@@ -143,7 +130,7 @@ int xpthread_mutex_unlock(pthread_mutex_t *mutex, int linea, char *file) {
 	return e;
 }
 
-// ---- barriere
+/* // ---- barriere
 int xpthread_barrier_init(pthread_barrier_t *restrict barrier, const pthread_barrierattr_t *restrict attr, 
                           unsigned int count, int linea, char *file) {
 	int e = pthread_barrier_init(barrier, attr, count);
@@ -173,7 +160,7 @@ int xpthread_barrier_wait(pthread_barrier_t *barrier, int linea, char *file) {
 		pthread_exit(NULL);
 	}
 	return e;
-}
+} */
 
 // condition variables
 int xpthread_cond_init(pthread_cond_t *restrict cond, const pthread_condattr_t *restrict attr, int linea, char *file) {
@@ -263,17 +250,6 @@ int xsem_close(sem_t *s, int linea, char *file)
 	return e;  
 }
 
-int xsem_unlink(const char *name, int linea, char *file)
-{
-	int e = sem_unlink(name);
-	if(e!=0) {
-		perror("Errore sem_unlink"); 
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return e;  
-}
-
 // semafori UNNAMED
 int xsem_init(sem_t *sem, int pshared, unsigned int value, int linea, char *file) {
 	int e = sem_init(sem,pshared,value);
@@ -316,89 +292,6 @@ int xsem_wait(sem_t *sem, int linea, char *file) {
 	return e;
 }
 
-
-// -------------- operazioni su processi
-pid_t xfork(int linea, char *file){
-	pid_t p = fork();
-	if(p<0) {
-		perror("Errore fork");
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return p;
-}
-
-pid_t xwait(int *status, int linea, char *file){
-	pid_t p = wait(status);
-	if(p<0) {
-		perror("Errore wait");
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return p;
-}
-
-
-int xpipe(int pipefd[2], int linea, char *file) {
-	int e = pipe(pipefd);
-	if(e!=0) {
-		perror("Errore creazione pipe"); 
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return e;
-}
-
-// ---------------- memoria condivisa POSIX
-int xshm_open(const char *name, int oflag, mode_t mode, int linea, char *file){
-	int e = shm_open(name, oflag, mode);
-	if(e== -1) {
-		perror("Errore shm_open"); 
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return e;  
-}
-
-int xshm_unlink(const char *name, int linea, char *file){
-	int e = shm_unlink(name);
-	if(e== -1) {
-		perror("Errore shm_unlink"); 
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return e;  
-}
-
-int xftruncate(int fd, off_t length, int linea, char *file){
-	int e = ftruncate(fd,length);
-	if(e== -1) {
-		perror("Errore ftruncate"); 
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return e;  
-}
-
-void *simple_mmap(size_t length, int fd, int linea, char *file){
-	void *a =  mmap(NULL, length ,PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
-	if(a == (void *) -1) {
-		perror("Errore mmap"); 
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return a;
-}
-
-int xmunmap(void *addr, size_t length, int linea, char *file){
-	int e = munmap(addr, length);
-	if(e== -1) {  
-		perror("Errore munmap"); 
-		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
-		exit(1);
-	}
-	return e;
-}
 
 void* xmalloc(size_t size,int linea, char* file){
 	void* res = malloc(size);

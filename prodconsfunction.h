@@ -1,15 +1,6 @@
 #include "mialib.h"
 #include "grafofunction.h"
 
-typedef struct operazione_t
-{
-    int operazione;
-    int u;
-    int v;
-    int w;
-}operazione_t;
-
-
 
 typedef struct {
     grafo_t* grafo;

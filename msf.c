@@ -37,9 +37,9 @@ int main(int argc, char** argv){
         exit(1);
     }
 
-    grafo_t* grafo = grafo_init(argv[optind],hashsize,numero_mutex_hash);
+    grafo_t* grafo = grafo_init(hashsize,numero_mutex_hash);
     
-    msf(grafo);
+    msf(grafo,argv[optind]);
     
     printf("%d %d %ld\n",grafo->numero_archi, grafo->numCoCo,grafo->costoMSF);
     
@@ -53,5 +53,3 @@ int main(int argc, char** argv){
 
     return 0;
 }
-
-//dsadasd
