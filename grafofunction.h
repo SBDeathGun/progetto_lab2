@@ -1,3 +1,6 @@
+#ifndef GRAFOFUNCTION_H
+#define GRAFOFUNCTION_H
+
 #include "mialib.h"
 
 
@@ -31,6 +34,7 @@ typedef struct grafo_t{
 typedef struct dsnode{
     struct dsnode* parent;
     int rank;
+    int id;
 }dsnode;
 
 
@@ -102,9 +106,9 @@ void hashmap_destroy(arco_t ** gHash,int hash_size);
 
 //~funzioni min_heap
 
-void min_heap_push(operazione_t** heap,int size, operazione_t* op);
+void min_heap_push(operazione_t*** heap,int* size, operazione_t* op);
 
-operazione_t* min_heap_pop(operazione_t** heap);
+operazione_t* min_heap_pop(operazione_t*** heap, int* size);
 
 
 //~funzioni disjoint-sets
@@ -120,3 +124,6 @@ void mergesets(dsnode* u, dsnode* v);
 
 void set_destroy(dsnode** dsset, int size);
 
+
+
+#endif

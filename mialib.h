@@ -75,4 +75,6 @@ int xsem_wait(sem_t *sem, int linea, char *file);
 //mie funzioni
 void* xmalloc(size_t size,int linea,char *file);
 
+void* xrealloc(void* pointer, size_t size,int linea,char* file);
+
 #endif

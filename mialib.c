@@ -303,5 +303,13 @@ void* xmalloc(size_t size,int linea, char* file){
 	return res;
 }
 
-
+void* xrealloc(void* pointer, size_t size,int linea,char* file){
+	void* res = realloc(pointer, size);
+	if(res==NULL){
+		perror("Errore malloc"); 
+		fprintf(stderr,"== %d == Linea: %d, File: %s\n",getpid(),linea,file);
+		exit(1);
+	}
+	return res;
+}
 

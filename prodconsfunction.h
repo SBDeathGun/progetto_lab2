@@ -1,3 +1,6 @@
+#ifndef PRODCONSFUNCTION_H
+#define PRODCONSFUNCTION_H
+
 #include "mialib.h"
 #include "grafofunction.h"
 
@@ -33,3 +36,6 @@ void push(buffer_condiviso* buffer,operazione_t* element);
 
 //operazione per rimuovere dal buffer
 operazione_t* pop(buffer_condiviso* buffer);
+
+
+#endif
