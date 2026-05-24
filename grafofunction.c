@@ -23,6 +23,9 @@ grafo_t* grafo_init(int hash_size, int numero_mutex_hashmap){
     grafo->numero_mutex_hashmap=numero_mutex_hashmap;
     grafo->mutex_hash_map=mutex_init(numero_mutex_hashmap);
     grafo->costoMSF=0;
+    grafo->cCon=NULL;
+    grafo->vicini=NULL;
+    grafo->numero_nodi=0;
     return grafo;
 }
 
@@ -63,39 +66,42 @@ void msf(grafo_t* grafo,char* nomefile){
     char* line=NULL;
     size_t sizeline=0;
     int size_heap = 10;
+    int length_heap=0;
     operazione_t** min_heap = xmalloc(sizeof(operazione_t*)*size_heap,LINEA);
     dsnode** dsset;
     operazione_t* op;
     char operazione;
-    while(getline(&line,&sizeline,file)>=0 && sscanf(line," %c",&operazione)>0){
-        switch (operazione){
-            case 'c':
-            break;
-            case 'p':
-                sscanf(line," %*c %*s %d %d",&grafo->numero_nodi,&grafo->numero_archi);
-                grafo->numero_nodi+=1;
-                grafo->vicini=vicini_init(grafo->numero_nodi);
-                grafo->cCon = xmalloc(sizeof(int)*grafo->numero_nodi,LINEA);
-                grafo->numCoCo = grafo->numero_nodi;
-                dsset = xmalloc(sizeof(dsnode*)*grafo->numero_nodi,LINEA);
-                for (int i=0; i<grafo->numero_nodi;i++){
-                    dsset[i] = makeset(i);
-                }
+    while(getline(&line,&sizeline,file)>=0){
+        if(sscanf(line," %c",&operazione)>0){
+            switch (operazione){
+                case 'c':
                 break;
-            default:
-            if (operazione == 'a'){
-                    op = xmalloc(sizeof(operazione_t),LINEA);
-                    sscanf(line," %*c %d %d %d",&op->u,&op->v,&op->w);
-                    min_heap_push(&min_heap,&size_heap,op);//inserisco archi nell min-heap
+                case 'p':
+                    sscanf(line," %*c %*s %d %d",&grafo->numero_nodi,&grafo->numero_archi);
+                    grafo->numero_nodi+=1;
+                    grafo->vicini=vicini_init(grafo->numero_nodi);
+                    grafo->cCon = xmalloc(sizeof(int)*grafo->numero_nodi,LINEA);
+                    grafo->numCoCo = grafo->numero_nodi;
+                    dsset = xmalloc(sizeof(dsnode*)*grafo->numero_nodi,LINEA);
+                    for (int i=0; i<grafo->numero_nodi;i++){
+                        dsset[i] = makeset(i);
+                    }
+                    break;
+                default:
+                if (operazione == 'a'){
+                        op = xmalloc(sizeof(operazione_t),LINEA);
+                        sscanf(line," %*c %d %d %d",&op->u,&op->v,&op->w);
+                        min_heap_push(&min_heap,&size_heap,&length_heap,op);//inserisco archi nell min-heap
+                    }
+                    break;
                 }
-                break;
+    
+                
             }
-
-            
         }
 
 
-    while((op = min_heap_pop(&min_heap,&size_heap))!=NULL){
+    while((op = min_heap_pop(&min_heap,&size_heap,&length_heap))!=NULL){
         if(findset(dsset[op->u])!=findset(dsset[op->v])){
             mergesets(dsset[op->u],dsset[op->v]);
             hash_put(grafo->gHash,grafo->hash_size,op->u,op->v,op->w,true);
@@ -150,7 +156,7 @@ void msf(grafo_t* grafo,char* nomefile){
     free(min_heap);
     set_destroy(dsset,grafo->numero_nodi);
     free(line);
-    fclose(file);
+    xfclose(file);
 
 }
 
@@ -243,18 +249,11 @@ bool vicini_remove_aux(elemento** vicini, int u, int v){
         current=prec->next;
     }
     if(prec==NULL){//rimuovo la testa
-        if(current->next==NULL){//e non ci sono altri elemeti dopo il target
-            vicini[u]=NULL;
-        }else{//e ci sono elementi dopo il target
-            vicini[u]=current->next;
-        }
+        vicini[u]=current->next;
     }else{//target non e' in testa
-        if(current->next==NULL){//e non ci sono elementi dopo
-            prec->next=NULL;
-        }else{// e ci sono elementi dopo
-            prec->next=current->next;
+        prec->next=current->next;
         }
-    }
+    
     free(current);
     return true;
 }
@@ -269,6 +268,7 @@ void vicini_destroy(elemento** vicini,int size){
         }
         vicini[i]=NULL;
     }
+    free(vicini);
 }
 //~funzioni mutex
 
@@ -301,18 +301,22 @@ int hash_fun(int u, int v,int hashsize){
 /*  Funzione hash commutativa: restituisce lo stesso indice sia per (u,v) che per (v,u).  
     Usa somma e prodotto per evitare collisioni tra archi con la stessa somma.
     Moltiplica per i numeri primi 31 e 17 per distribuire gli archi in modo uniforme.*/
-    unsigned long key = ((unsigned long)(u + v) * 31) + ((unsigned long)(u * v) * 17);
+    unsigned long uu =(unsigned long)(u);
+    unsigned long uv =(unsigned long)(v);
+    unsigned long key = ((uu + uv) * 31) + ((uu * uv) * 17);
     return key%hashsize;
 }
 
 void hash_put(arco_t** gHash,int hash_size, int u,int v, int w, bool msf){
-    arco_t* arco = arco_init(u,v,w,msf);
-    int key = hash_fun(arco->u,arco->v,hash_size);
-    if(gHash[key]==NULL){
-        gHash[key]=arco;
-    }else{
-        arco->next=gHash[key];
-        gHash[key]=arco;
+    if(hash_find(gHash,hash_size,u,v)==NULL){
+        arco_t* arco = arco_init(u,v,w,msf);
+        int key = hash_fun(arco->u,arco->v,hash_size);
+        if(gHash[key]==NULL){
+            gHash[key]=arco;
+        }else{
+            arco->next=gHash[key];
+            gHash[key]=arco;
+        }
     }
 }
 
@@ -331,18 +335,11 @@ bool hash_remove(arco_t** gHash,int hash_size, int u, int v){
         current=prec->next;
     }
     if(prec==NULL){//rimuovo la testa
-        if(current->next==NULL){//e non ci sono altri elemeti dopo il target
-            gHash[key]=NULL;
-        }else{//e ci sono elementi dopo il target
-            gHash[key]=current->next;
-        }
+        gHash[key]=current->next;
     }else{//target non e' in testa
-        if(current->next==NULL){//e non ci sono elementi dopo
-            prec->next=NULL;
-        }else{// e ci sono elementi dopo
             prec->next=current->next;
         }
-    }
+    
     free(current);
     return true;
 }
@@ -371,15 +368,16 @@ void hashmap_destroy(arco_t ** gHash,int hash_size){
         }
         gHash[i]=NULL;
     }
+    free(gHash);
 }
 
 //~funzioni min_heap
 
-void min_heap_push(operazione_t*** heap,int* size, operazione_t* op){
+void min_heap_push(operazione_t*** heap,int* size, int* length, operazione_t* op){
 
 }
 
-operazione_t* min_heap_pop(operazione_t*** heap,int* size){
+operazione_t* min_heap_pop(operazione_t*** heap,int* size, int* length){
 
 }
 

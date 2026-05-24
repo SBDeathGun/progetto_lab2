@@ -78,32 +78,27 @@ operazione_t* pop(buffer_condiviso* buffer){
 void* thread_routine(void* tmp){
     buffer_condiviso* buffer = (buffer_condiviso*)(tmp);
     operazione_t* operazione;
-    char* output = xmalloc(sizeof(char)*256,LINEA);
     while(true){
         operazione=pop(buffer);
         switch (operazione->operazione)
         {
         case -1:
-            free(output);
             free(operazione);
-            pthread_exit(0);
+            return NULL;
         case 0:
-            printf("0");
+            printf("+ %d %d %d 0\n",operazione->u,operazione->v, operazione->w);
             break;
         case 1:
             if(cancella_arco(buffer->grafo,operazione->u,operazione->v)==-1){
-                sprintf(output,"- %d %d 0",operazione->u,operazione->v);
+                printf("- %d %d 0\n",operazione->u,operazione->v);
             }else{
-                sprintf(output, "- %d %d %d %d %ld",operazione->u,operazione->v,
+                printf("- %d %d %d %d %ld\n",operazione->u,operazione->v,
                                           buffer->grafo->numero_archi,buffer->grafo->numCoCo,buffer->grafo->costoMSF);
             }
-            puts(output);
             break;
         }
         free(operazione);
     }
-    free(output);
-    pthread_exit(0);
 }
 
 //ritorna false se la linea e' vuota o se e' un commento, 
@@ -116,11 +111,11 @@ bool parseoperazione(char* line, char* operazione, int* u, int* v, int* w){
     {
         case '+':
             if(sscanf(line," %c %d %d %d",operazione, u, v, w)<4) 
-                termina("errore nel file delle operazioni");
+                return false;
             return true;
         case '-':
             if(sscanf(line," %c %d %d",operazione, u, v)<3)
-                termina("errore nel file delle operazioni");
+                return false;
             return true;
         default:
             return false;
