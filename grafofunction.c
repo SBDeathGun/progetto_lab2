@@ -156,7 +156,7 @@ void msf(grafo_t* grafo,char* nomefile){
     free(min_heap);
     set_destroy(dsset,grafo->numero_nodi);
     free(line);
-    xfclose(file);
+    xfclose(file,LINEA);
 
 }
 
