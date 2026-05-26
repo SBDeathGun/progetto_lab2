@@ -9,12 +9,24 @@ void parse_argument(int argc,char** argv,int* numero_thread,int* hashsize,int* n
         {
         case 't':
             *numero_thread=atoi(optarg);
+            if(*numero_thread<1){
+                fprintf(stderr,"il numero dei thread deve essere strettamente maggiore di 0");
+                exit(1);
+            }
             break;
         case 'H':
             *hashsize=atoi(optarg);
+            if(*hashsize<1){
+                fprintf(stderr,"il numero della hashmap deve essere strettamente maggiore di 0");
+                exit(1);
+            }
             break;
         case 'M':
             *numero_mutex_hash=atoi(optarg);
+            if(*numero_mutex_hash<1){
+                fprintf(stderr,"il numero dei mutex deve essere strettamente maggiore di 0");
+                exit(1);
+            }
             break;
         default:
             break;
@@ -44,8 +56,6 @@ int main(int argc, char** argv){
     printf("%d %d %ld\n",grafo->numero_archi, grafo->numCoCo,grafo->costoMSF);
     
     producer_routine(grafo,argv[optind+1],numero_thread,buffer_size);
-
-    printf("Operazioni terminate\n");
 
     stampa_statistiche(grafo);
 

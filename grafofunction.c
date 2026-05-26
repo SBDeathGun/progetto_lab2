@@ -19,7 +19,7 @@
 grafo_t* grafo_init(int hash_size, int numero_mutex_hashmap){
     grafo_t* grafo = xmalloc(sizeof(grafo_t),LINEA);
     grafo->hash_size= hash_size;
-    grafo->gHash = hash_init(hash_size);
+    grafo->gHash = hash_init(hash_size,&grafo->hash_map_list_size);
     grafo->numero_mutex_hashmap=numero_mutex_hashmap;
     grafo->mutex_hash_map=mutex_init(numero_mutex_hashmap);
     grafo->costoMSF=0;
@@ -34,6 +34,7 @@ void grafo_destroy(grafo_t* grafo){
     vicini_destroy(grafo->vicini,grafo->numero_nodi);
     mutex_destroy(grafo->mutex_hash_map,grafo->numero_mutex_hashmap);
     free(grafo->cCon);
+    free(grafo->hash_map_list_size);
     free(grafo);
 }
 
@@ -43,6 +44,7 @@ arco_t* arco_init(int u, int v, int weight,bool msf){
     arco->v=v;
     arco->weight=weight;
     arco->msf = msf;
+    arco->next=NULL;
     return arco;
 }
 
@@ -101,58 +103,27 @@ void msf(grafo_t* grafo,char* nomefile){
         }
 
 
-    while((op = min_heap_pop(&min_heap,&size_heap,&length_heap))!=NULL){
-        if(findset(dsset[op->u])!=findset(dsset[op->v])){
+    while((op = min_heap_pop(min_heap,&size_heap,&length_heap))!=NULL){
+        dsnode* uset = findset(dsset[op->u]); 
+        dsnode* vset = findset(dsset[op->v]);
+
+        if(uset!=vset){
             mergesets(dsset[op->u],dsset[op->v]);
-            hash_put(grafo->gHash,grafo->hash_size,op->u,op->v,op->w,true);
+            hash_put(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size,op->u,op->v,op->w,true);
             vicini_put(grafo->vicini,op->u,op->v,op->w,true);
             grafo->costoMSF += op->w;
+            grafo->numCoCo--;
         }else{
-            hash_put(grafo->gHash,grafo->hash_size,op->u,op->v,op->w,false);
+            hash_put(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size,op->u,op->v,op->w,false);
             vicini_put(grafo->vicini,op->u,op->v,op->w,false);
         }
         free(op);
     }
-    int size_componenti_uniche=10;
-    int length_componenti_uniche=0;
-    dsnode** componenti_uniche = xmalloc(sizeof(dsnode*)*size_componenti_uniche,LINEA);
-    int* ids = xmalloc(sizeof(int)*size_componenti_uniche,LINEA);
-    
-    for(int i=0;i<grafo->numero_nodi;i++){
-         
-        bool trovato=false;
-        dsnode* current = findset(dsset[i]);
-        for(int j=0; j<length_componenti_uniche;j++){
-            if(componenti_uniche[j]==current){
-                trovato=true;
-                if(ids[j]>dsset[i]->id){
-                    ids[j]=dsset[i]->id;
-                }
-            }
-        }
-        if(!trovato){
-            if(length_componenti_uniche==size_componenti_uniche){
-                size_componenti_uniche*=2;
-                componenti_uniche = xrealloc(componenti_uniche, sizeof(dsnode*)*size_componenti_uniche, LINEA);
-                ids = xrealloc(ids, sizeof(int)*size_componenti_uniche, LINEA);
-            }
-            componenti_uniche[length_componenti_uniche] = current;
-            ids[length_componenti_uniche] = dsset[i]->id;
-            length_componenti_uniche++;
-        }
-    }
-    for(int i = 0;i<grafo->numero_nodi;i++){
-        dsnode* current =findset(dsset[i]);
-        for(int j=0;j<length_componenti_uniche;j++){
-            if(current == componenti_uniche[j]){
-                grafo->cCon[i]=ids[j];
-            }
-        }
-    }
-    grafo->numCoCo = length_componenti_uniche;
 
-    free(ids);
-    free(componenti_uniche);
+    for (int i=0;i<grafo->numero_nodi;i++){
+        grafo->cCon[i]=findset(dsset[i])->min_id;
+    }
+
     free(min_heap);
     set_destroy(dsset,grafo->numero_nodi);
     free(line);
@@ -178,7 +149,21 @@ int* bfs(grafo_t* grafo,int src){
 }
 
 void stampa_statistiche(grafo_t* grafo){
-
+    int posizioni_popolate=0;
+    double totale_length=0;
+    int valore_max=0;
+    for(int i=0;i<grafo->hash_size;i++){
+        totale_length+=grafo->hash_map_list_size[i];
+        if(grafo->hash_map_list_size[i]!=0){
+            posizioni_popolate++;
+        }
+        if(valore_max<grafo->hash_map_list_size[i])
+            valore_max=grafo->hash_map_list_size[i];
+    }
+    printf("Operazioni Terminate\n \
+        Numero di posizioni non vuote: %d\n \
+        Lunghezza media liste: %lf\n \
+        Lunghezza massima liste: %d\n %d %d %ld",posizioni_popolate,totale_length/grafo->hash_size,valore_max,grafo->numero_archi,grafo->numCoCo,grafo->costoMSF);//TODO massima lunghezza lista
 }
 
 //~funzioni vicini
@@ -284,15 +269,19 @@ void mutex_destroy(pthread_mutex_t* mutexarr,int size){
     for(int i=0;i<size;i++){
         pthread_mutex_destroy(&mutexarr[i]);
     }
+    free(mutexarr);
 }
 
 //~funzioni hashmap
 
-arco_t** hash_init(int hash_size){
+arco_t** hash_init(int hash_size,int** hash_map_list_size){
     arco_t** hashmap = xmalloc(sizeof(arco_t*)*hash_size,LINEA);
+    (*hash_map_list_size) = xmalloc(sizeof(int)*hash_size,LINEA);
     for(int i=0; i<hash_size;i++){
         hashmap[i]=NULL;
+        (*hash_map_list_size)[i]=0;
     }
+
     return hashmap;
 }
 
@@ -307,10 +296,11 @@ int hash_fun(int u, int v,int hashsize){
     return key%hashsize;
 }
 
-void hash_put(arco_t** gHash,int hash_size, int u,int v, int w, bool msf){
+void hash_put(arco_t** gHash, int* hash_map_list_size, int hash_size, int u,int v, int w, bool msf){
     if(hash_find(gHash,hash_size,u,v)==NULL){
         arco_t* arco = arco_init(u,v,w,msf);
         int key = hash_fun(arco->u,arco->v,hash_size);
+        hash_map_list_size[key]++;
         if(gHash[key]==NULL){
             gHash[key]=arco;
         }else{
@@ -320,7 +310,7 @@ void hash_put(arco_t** gHash,int hash_size, int u,int v, int w, bool msf){
     }
 }
 
-bool hash_remove(arco_t** gHash,int hash_size, int u, int v){
+bool hash_remove(arco_t** gHash,int* hash_map_list_size,int hash_size, int u, int v){
     int key = hash_fun(u,v,hash_size);
     arco_t* current= gHash[key];
     arco_t* prec = NULL;
@@ -337,9 +327,9 @@ bool hash_remove(arco_t** gHash,int hash_size, int u, int v){
     if(prec==NULL){//rimuovo la testa
         gHash[key]=current->next;
     }else{//target non e' in testa
-            prec->next=current->next;
-        }
-    
+        prec->next=current->next;
+    }
+    hash_map_list_size[key]--;
     free(current);
     return true;
 }
@@ -373,13 +363,72 @@ void hashmap_destroy(arco_t ** gHash,int hash_size){
 
 //~funzioni min_heap
 
+int parent(int index){
+    return (index-1)/2;
+}
+int left(int index){
+    return (2*index)+1;
+}
+int right(int index){
+    return (2*index)+2;
+}
+
+void swap(operazione_t** heap, int a, int b){
+    operazione_t* tmp = heap[a];
+    heap[a]= heap[b];
+    heap[b]=tmp;
+}
+
 void min_heap_push(operazione_t*** heap,int* size, int* length, operazione_t* op){
+    if(*length==*size){
+        *size = *size*2;
+        *heap = xrealloc(*heap,sizeof(operazione_t*)*(*size),LINEA);
+    }
+    (*heap)[*length]=op;
+    swim(*heap,*length);
+    (*length)++;
+}
+
+void swim(operazione_t** heap,int index_nodo){
+    if(index_nodo!=0 && heap[index_nodo]->w<=heap[parent(index_nodo)]->w){
+        swap(heap,index_nodo,parent(index_nodo));
+        swim(heap,parent(index_nodo));
+    }
+    
+}
+
+operazione_t* min_heap_pop(operazione_t** heap,int* size, int* length){
+    if(*length==0){
+        return NULL;
+    }
+    operazione_t* res = heap[0];
+    if(*length!=1){
+        heap[0] = heap[*length-1];
+        heap[*length-1]=NULL;
+        sink(heap,*length-1,0);
+    }
+    (*length)--;
+    return res;
+}
+
+void sink(operazione_t** heap,int length, int index_nodo){
+    int minimo = index_nodo;
+    int nodo_left = left(index_nodo);
+    int nodo_right = right(index_nodo);
+    if(nodo_left<length && heap[nodo_left]->w<heap[minimo]->w){
+        minimo=nodo_left;
+    }
+    if(nodo_right<length && heap[nodo_right]->w<heap[minimo]->w){
+        minimo=nodo_right;
+    }
+    if (minimo!=index_nodo){
+        swap(heap,index_nodo,minimo);
+        sink(heap,length,minimo);
+    }
+
 
 }
 
-operazione_t* min_heap_pop(operazione_t*** heap,int* size, int* length){
-
-}
 
 
 //~funzioni disjoint-sets
@@ -389,6 +438,7 @@ dsnode* makeset(int u){
         node->parent = node;
         node->rank = 0;
         node->id = u;
+        node->min_id = u;
         return node;
 }
 
@@ -416,6 +466,9 @@ void mergesets(dsnode* u, dsnode* v){
     }
     
     vset->parent=uset;
+    if(uset->min_id>vset->min_id)
+        uset->min_id=vset->min_id;
+    
     if(uset->rank==vset->rank)//se il rank e' uguale allora il primo set deve aumentare di 1 perche' aumenta l'altezza
         uset->rank+=1;
 }
@@ -426,3 +479,5 @@ void set_destroy(dsnode** dsset,int size){
     }
     free(dsset);
 }
+
+

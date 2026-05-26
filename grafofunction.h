@@ -23,6 +23,7 @@ typedef struct grafo_t{
     elemento **vicini;  // array di liste di adiacenza
     pthread_mutex_t* mutex_hash_map;
     int hash_size;
+    int* hash_map_list_size;
     int numero_mutex_hashmap;
     int *cCon;          // array delle componenti connesse
     int numCoCo;        // numero di componente connesse
@@ -35,6 +36,7 @@ typedef struct dsnode{
     struct dsnode* parent;
     int rank;
     int id;
+    int min_id;
 }dsnode;
 
 
@@ -91,14 +93,13 @@ void vicini_destroy(elemento** vicini,int size);
 //esegue l'hash per assegnare la posizione sull'hashmap
 int hash_fun(int u, int v,int hashsize);
 
+arco_t** hash_init(int hash_size,int** hash_map_list_size);
+
 //inserisce arco nell'hashmap risolvendo le collisioni tramite LL inserimento sempre in testa
-void hash_put(arco_t** gHash, int hash_size, int u, int v,int w, bool msf);
+void hash_put(arco_t** gHash, int* hash_map_list_size, int hash_size, int u, int v,int w, bool msf);
 
 //rimuove arco nell'hashmap
-
-arco_t** hash_init(int hash_size);
-
-bool hash_remove(arco_t** gHash, int hash_size, int u, int v);
+bool hash_remove(arco_t** gHash, int* hash_map_list_size, int hash_size, int u, int v);
 
 arco_t* hash_find(arco_t** gHash, int hash_size, int u, int v);
 
@@ -106,10 +107,19 @@ void hashmap_destroy(arco_t ** gHash,int hash_size);
 
 //~funzioni min_heap
 
-void min_heap_push(operazione_t*** heap,int* size, operazione_t* op);
+int parent(int index);
+int left(int index);
+int right(int index);
+void swap(operazione_t** heap, int a, int b);
 
-operazione_t* min_heap_pop(operazione_t*** heap, int* size);
 
+void min_heap_push(operazione_t*** heap,int* size, int* length, operazione_t* op);
+
+void swim(operazione_t** heap,int index_nodo);
+
+operazione_t* min_heap_pop(operazione_t** heap, int* size, int* length);
+
+void sink(operazione_t** heap,int length, int index_nodo);
 
 //~funzioni disjoint-sets
 
