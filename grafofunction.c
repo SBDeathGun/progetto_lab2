@@ -170,7 +170,9 @@ bool cancella_arco(grafo_t* grafo,int u, int v){
     }
     xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
     while(grafo->componenti_connesse_busy[grafo->cCon[u]]){
+        xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
         xpthread_cond_wait(&grafo->componenti_connesse_cv[grafo->cCon[u]],&grafo->componenti_buffer_lock,LINEA);
+        xpthread_mutex_lock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     }
     int comp =grafo->cCon[u]; 
     grafo->componenti_connesse_busy[comp] = true;
@@ -296,7 +298,7 @@ void stampa_statistiche(grafo_t* grafo){
     printf("Operazioni Terminate\n \
         Numero di posizioni non vuote: %d\n \
         Lunghezza media liste: %lf\n \
-        Lunghezza massima liste: %d\n %d %d %ld",posizioni_popolate,totale_length/grafo->hash_size,valore_max,grafo->numero_archi,grafo->numCoCo,grafo->costoMSF);//TODO massima lunghezza lista
+        Lunghezza massima liste: %d\n %d %d %ld\n",posizioni_popolate,totale_length/grafo->hash_size,valore_max,grafo->numero_archi,grafo->numCoCo,grafo->costoMSF);//TODO massima lunghezza lista
 }
 
 //~funzioni vicini

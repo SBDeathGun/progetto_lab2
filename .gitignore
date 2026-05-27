@@ -6,5 +6,6 @@
 #logging file
 *.txt
 
+*.sh
 
 
