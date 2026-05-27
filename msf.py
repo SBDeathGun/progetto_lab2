@@ -89,7 +89,7 @@ def main(argv):
                 if p[0] == 'a':
                     grafo.aggiungi_arco(int(p[1]), int(p[2]), int(p[3]))
                 elif p[0] == 'p':
-                    n_nodi = int(p[2]+1)
+                    n_nodi = int(p[2])
                     for i in range(n_nodi + 1):
                         grafo.crea_nodo(i)
 
