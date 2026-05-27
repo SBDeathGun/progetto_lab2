@@ -179,6 +179,7 @@ bool cancella_arco(grafo_t* grafo,int u, int v){
     xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
     hash_remove(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size, u, v);
     vicini_remove(grafo->vicini,u,v);
+    grafo->numero_archi--;
     xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     if(era_msf){
         xpthread_mutex_lock(&grafo->msf_lock,LINEA);
