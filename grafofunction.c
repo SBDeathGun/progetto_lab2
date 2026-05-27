@@ -298,7 +298,7 @@ void stampa_statistiche(grafo_t* grafo){
     printf("Operazioni Terminate\n \
         Numero di posizioni non vuote: %d\n \
         Lunghezza media liste: %lf\n \
-        Lunghezza massima liste: %d\n %d %d %ld\n",posizioni_popolate,totale_length/grafo->hash_size,valore_max,grafo->numero_archi,grafo->numCoCo,grafo->costoMSF);//TODO massima lunghezza lista
+        Lunghezza massima liste: %d\n%d %d %ld\n",posizioni_popolate,totale_length/grafo->hash_size,valore_max,grafo->numero_archi,grafo->numCoCo,grafo->costoMSF);//TODO massima lunghezza lista
 }
 
 //~funzioni vicini
