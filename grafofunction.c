@@ -254,7 +254,7 @@ int* bfs(grafo_t* grafo,int src,int* ret_length){
         visitati[i]=false;
     }
     queue_node_t* head = queue_node_init(src,NULL); 
-    queue_node_t* tail = head;
+queue_node_t* tail = head;
     while(head!=NULL){
         queue_node_t* current = head;
         if(length>=size){
