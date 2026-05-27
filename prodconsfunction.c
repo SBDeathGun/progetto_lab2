@@ -89,7 +89,7 @@ void* thread_routine(void* tmp){
             printf("+ %d %d %d 0\n",operazione->u,operazione->v, operazione->w);
             break;
         case 1:
-            if(cancella_arco(buffer->grafo,operazione->u,operazione->v)==-1){
+            if(!cancella_arco(buffer->grafo,operazione->u,operazione->v)){
                 printf("- %d %d 0\n",operazione->u,operazione->v);
             }else{
                 printf("- %d %d %d %d %ld\n",operazione->u,operazione->v,

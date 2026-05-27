@@ -7,7 +7,7 @@ EXEC = msf.out
 all:$(EXEC)
 
 %.out: %.o libfinale.a
-	$(CC) $(FLAGS) -o $@ $^ $(LDLIBS) && rm -f *.o
+	$(CC) $(FLAGS) -o $@ $^ $(LDLIBS) && rm -f *.o *.a
 
 libfinale.a: mialib.o prodconsfunction.o grafofunction.o
 	ar rcs $@ $^

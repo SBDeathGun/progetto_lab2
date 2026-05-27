@@ -15,6 +15,8 @@ typedef struct elemento {
     int id;   // indice del nodo       
     int w;    // peso 
     bool msf; // true se questo arco appartiene alla MSF
+    bool visitato;
+
     struct elemento *next;
 } elemento;
 
@@ -22,9 +24,13 @@ typedef struct grafo_t{
     arco_t **gHash;       // tabella hash (array di liste di archi)
     elemento **vicini;  // array di liste di adiacenza
     pthread_mutex_t* mutex_hash_map;
+    pthread_mutex_t componenti_buffer_lock;
+    bool* componenti_connesse_busy;
+    pthread_cond_t* componenti_connesse_cv;
     int hash_size;
     int* hash_map_list_size;
     int numero_mutex_hashmap;
+    pthread_mutex_t msf_lock;
     int *cCon;          // array delle componenti connesse
     int numCoCo;        // numero di componente connesse
     long costoMSF;      // costo della MSF
@@ -38,6 +44,11 @@ typedef struct dsnode{
     int id;
     int min_id;
 }dsnode;
+
+typedef struct queue_node{
+    int val;
+    struct queue_node* next;
+}queue_node_t;
 
 
 //inizializza la struct grafo_t prendendo i nodi e gli archi da un file
@@ -57,14 +68,14 @@ void msf(grafo_t* grafo,char* nomefile);
 
 /*cancella l'arco aggiornando componenti connesse hasmap e vicini e ricalcola la msf 
 ritorna 0 se e' stato cancellato un arco o -1 se l'arco non esiste*/
-int cancella_arco(grafo_t* grafo,int u, int v);
+bool cancella_arco(grafo_t* grafo,int u, int v);
 
 /*stampa delle statistiche del grafo come 
 il numero di posizioni della tabella non vuota, e la lunghezza media e massima delle liste
 e poi numero di archi, numero di componenti connesse, costoMSF*/
 void stampa_statistiche(grafo_t* grafo);
 
-int* bfs(grafo_t* grafo,int src);
+int* bfs(grafo_t* grafo,int src,int* lenght);
 
 //~funzioni mutex
 
@@ -85,6 +96,10 @@ void vicini_put_aux(elemento** vicini, int u, int v, int w, bool msf);
 bool vicini_remove(elemento** vicini, int u, int v);
 
 bool vicini_remove_aux(elemento** vicini, int u, int v);
+
+void vicini_set_msf(elemento** vicini, int u, int v, bool msf);
+
+void vicini_set_msf_aux(elemento** vicini, int u, int v, bool msf);
 
 void vicini_destroy(elemento** vicini,int size);
 
@@ -134,6 +149,8 @@ void mergesets(dsnode* u, dsnode* v);
 
 void set_destroy(dsnode** dsset, int size);
 
+//~funzioni queue
 
+queue_node_t* queue_node_init(int val,queue_node_t* next);
 
 #endif

@@ -3,15 +3,22 @@
 
 
 /*typedef struct grafo_t{
-    arco **gHash;       // tabella hash (array di liste di archi)
+typedef struct grafo_t{
+    arco_t **gHash;       // tabella hash (array di liste di archi)
     elemento **vicini;  // array di liste di adiacenza
     pthread_mutex_t* mutex_hash_map;
-    int hashsize;
+    pthread_mutex_t componenti_buffer_lock;
+    bool componenti_connesse_busy;
+    pthread_cond_t* componenti_connesse_cv;
+    int hash_size;
+    int* hash_map_list_size;
     int numero_mutex_hashmap;
     int *cCon;          // array delle componenti connesse
     int numCoCo;        // numero di componente connesse
     long costoMSF;      // costo della MSF
-    int numeroarchi; 
+    int numero_archi; 
+    int numero_nodi;
+} grafo_t;
 } grafo_t;*/
 
 
@@ -26,6 +33,9 @@ grafo_t* grafo_init(int hash_size, int numero_mutex_hashmap){
     grafo->cCon=NULL;
     grafo->vicini=NULL;
     grafo->numero_nodi=0;
+    xpthread_mutex_init(&grafo->componenti_buffer_lock,NULL,LINEA);
+    xpthread_mutex_init(&grafo->msf_lock,NULL,LINEA);
+
     return grafo;
 }
 
@@ -54,6 +64,7 @@ elemento* elemento_init (int id, int w,bool msf){
     nodo->id=id;
     nodo->w=w;
     nodo->msf=msf;
+    nodo->visitato=false;
     nodo->next=NULL;
     return nodo;
 }
@@ -79,19 +90,23 @@ void msf(grafo_t* grafo,char* nomefile){
                 case 'c':
                 break;
                 case 'p':
-                    sscanf(line," %*c %*s %d %d",&grafo->numero_nodi,&grafo->numero_archi);
-                    grafo->numero_nodi+=1;
-                    grafo->vicini=vicini_init(grafo->numero_nodi);
-                    grafo->cCon = xmalloc(sizeof(int)*grafo->numero_nodi,LINEA);
-                    grafo->numCoCo = grafo->numero_nodi;
-                    dsset = xmalloc(sizeof(dsnode*)*grafo->numero_nodi,LINEA);
-                    for (int i=0; i<grafo->numero_nodi;i++){
+                sscanf(line," %*c %*s %d %d",&grafo->numero_nodi,&grafo->numero_archi);
+                grafo->numero_nodi+=1;
+                grafo->vicini=vicini_init(grafo->numero_nodi);
+                grafo->cCon = xmalloc(sizeof(int)*grafo->numero_nodi,LINEA);
+                grafo->numCoCo = grafo->numero_nodi;
+                dsset = xmalloc(sizeof(dsnode*)*grafo->numero_nodi,LINEA);
+                grafo->componenti_connesse_cv = xmalloc(sizeof(pthread_cond_t)*grafo->numero_nodi,LINEA);
+                grafo->componenti_connesse_busy = xmalloc(sizeof(bool)*grafo->numero_nodi,LINEA);
+                for (int i=0; i<grafo->numero_nodi;i++){
+                    grafo->componenti_connesse_busy[i]=false;
+                    xpthread_cond_init(&grafo->componenti_connesse_cv[i],NULL,LINEA);
                         dsset[i] = makeset(i);
                     }
                     break;
-                default:
+                    default:
                 if (operazione == 'a'){
-                        op = xmalloc(sizeof(operazione_t),LINEA);
+                    op = xmalloc(sizeof(operazione_t),LINEA);
                         sscanf(line," %*c %d %d %d",&op->u,&op->v,&op->w);
                         min_heap_push(&min_heap,&size_heap,&length_heap,op);//inserisco archi nell min-heap
                     }
@@ -123,6 +138,8 @@ void msf(grafo_t* grafo,char* nomefile){
     for (int i=0;i<grafo->numero_nodi;i++){
         grafo->cCon[i]=findset(dsset[i])->min_id;
     }
+    for(int i=0;i<grafo->numCoCo;i++){
+    }
 
     free(min_heap);
     set_destroy(dsset,grafo->numero_nodi);
@@ -131,7 +148,7 @@ void msf(grafo_t* grafo,char* nomefile){
 
 }
 
-int cancella_arco(grafo_t* grafo,int u, int v){
+bool cancella_arco(grafo_t* grafo,int u, int v){
     /*Se l'arco (u,v,w) non è nella MSF si cancella dal grafo (aggiornando gHash e vicini) e non ci sono altre operazioni da fare.
     Se l'arco è nella MSF lo si cancella dal grafo ma come effetto di questo la componente C contente u e v potrebbe essere spezzata in due componenti diverse. Si proceda nel seguente modo:
     si esegue una visita della componente contenente u e si costruisce la lista Lu dei nodi dell'albero di copertura 
@@ -142,10 +159,120 @@ int cancella_arco(grafo_t* grafo,int u, int v){
     Se non esistono archi che collegano Lu con Lv allora queste diventano due componenti connesse diverse ed è necessario 
     aggiornare l'array cCon.
     */
+    int key = hash_fun(u,v,grafo->hash_size);
+    xpthread_mutex_lock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
+    arco_t* arco = hash_find(grafo->gHash, grafo->hash_size, u, v);
+    if(arco==NULL){
+        xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
+        return false;
+    }
+    xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
+    while(grafo->componenti_connesse_busy[grafo->cCon[u]]){
+        xpthread_cond_wait(&grafo->componenti_connesse_cv[grafo->cCon[u]],&grafo->componenti_buffer_lock,LINEA);
+    }
+    int comp =grafo->cCon[u]; 
+    grafo->componenti_connesse_busy[comp] = true;
+    bool era_msf =arco->msf;
+    int peso = arco->weight;
+    xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
+    hash_remove(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size, u, v);
+    vicini_remove(grafo->vicini,u,v);
+    xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
+    if(era_msf){
+        xpthread_mutex_lock(&grafo->msf_lock,LINEA);
+        grafo->costoMSF-=peso;
+        xpthread_mutex_unlock(&grafo->msf_lock,LINEA);
+        int LU_length;
+        int LV_length;
+        int* LU = bfs(grafo,u, &LU_length);
+        int* LV = bfs(grafo,v, &LV_length);
+        arco_t* arco_finale= NULL;
+        int umin=INT_MAX;
+        int vmin=INT_MAX;
+        for(int i=0;i<LU_length;i++){
+            if(LU[i]<umin){
+                umin=LU[i];
+            }
+            for(int j=0;j<LV_length;j++){
+                int Lkey = hash_fun(LU[i],LV[j],grafo->hash_size);
+                xpthread_mutex_lock(&grafo->mutex_hash_map[Lkey%grafo->numero_mutex_hashmap],LINEA);
+                arco_t* arco = hash_find(grafo->gHash,grafo->hash_size,LU[i],LV[j]);
+                if(arco!=NULL){
+                    if(arco_finale==NULL){
+                        arco_finale=arco;
+                    }else if(arco_finale->weight>arco->weight){
+                        arco_finale=arco;
+                    }
+                }
+                xpthread_mutex_unlock(&grafo->mutex_hash_map[Lkey%grafo->numero_mutex_hashmap],LINEA);
+                
+            }
+        }
+        for(int i=0;i<LV_length;i++){
+            if(LV[i]<vmin){
+                vmin=LV[i];
+            }
+        }
+        if(arco_finale==NULL){
+            xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
+            for(int i=0;i<LU_length;i++){
+                grafo->cCon[LU[i]]=umin;
+            }
+            for(int i=0;i<LV_length;i++){
+                grafo->cCon[LV[i]]=vmin;
+            }
+            grafo->numCoCo++;
+            xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
+            
+            
+        }else{
+            xpthread_mutex_lock(&grafo->msf_lock,LINEA);
+            arco_finale->msf=true;
+            grafo->costoMSF+=arco_finale->weight;
+            xpthread_mutex_unlock(&grafo->msf_lock,LINEA);
+            vicini_set_msf(grafo->vicini, arco_finale->u, arco_finale->v, true);
+        }
+        
+            free(LU);
+            free(LV);
+    }
+    xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
+    grafo->componenti_connesse_busy[comp] = false;
+    xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
+    xpthread_cond_broadcast(&grafo->componenti_connesse_cv[comp],LINEA);
+    return true;
 }
 
-int* bfs(grafo_t* grafo,int src){
-    
+int* bfs(grafo_t* grafo,int src,int* ret_length){
+    int size=10;
+    int length=0;
+    int* res = xmalloc(sizeof(int)*size,LINEA);
+    bool* visitati = xmalloc(grafo->numero_nodi*sizeof(bool), LINEA);
+    queue_node_t* head = queue_node_init(src,NULL); 
+    queue_node_t* tail = queue_node_init(src,NULL);
+    while(head!=NULL){
+        queue_node_t* current = head;
+        if(length>=size){
+            size*=2;
+            res = xrealloc(res,sizeof(int)*size,LINEA);
+        }
+        res[length]=current->val;
+        length++;
+        elemento* vicini = grafo->vicini[current->val];
+        while(vicini!=NULL){
+            if(!(visitati[vicini->id]) && vicini->msf){
+                visitati[vicini->id]=true;
+                tail->next=queue_node_init(vicini->id,NULL);
+                tail = tail->next;
+            }
+            vicini = vicini->next;
+        }
+        head = current->next;
+        free(current);
+    }
+    *ret_length = length;
+    free(visitati);
+    return res;
 }
 
 void stampa_statistiche(grafo_t* grafo){
@@ -241,6 +368,22 @@ bool vicini_remove_aux(elemento** vicini, int u, int v){
     
     free(current);
     return true;
+}
+
+void vicini_set_msf(elemento** vicini, int u, int v, bool msf){
+    vicini_set_msf_aux(vicini, u, v, msf);
+    vicini_set_msf_aux(vicini, v, u, msf);
+}
+
+void vicini_set_msf_aux(elemento** vicini, int u, int v, bool msf){
+    elemento* current = vicini[u];
+    while(current != NULL){
+        if(current->id == v){
+            current->msf = msf;
+            return;
+        }
+        current = current->next;
+    }
 }
 
 void vicini_destroy(elemento** vicini,int size){
@@ -480,4 +623,11 @@ void set_destroy(dsnode** dsset,int size){
     free(dsset);
 }
 
+
+queue_node_t* queue_node_init(int val,queue_node_t* next){
+    queue_node_t* res = xmalloc(sizeof(queue_node_t),LINEA);
+    res->val=val;
+    res->next = next;
+    return res;
+}
 
