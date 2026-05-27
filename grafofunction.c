@@ -43,8 +43,10 @@ void grafo_destroy(grafo_t* grafo){
     hashmap_destroy(grafo->gHash,grafo->hash_size);
     vicini_destroy(grafo->vicini,grafo->numero_nodi);
     mutex_destroy(grafo->mutex_hash_map,grafo->numero_mutex_hashmap);
+    cv_destroy(grafo);
     free(grafo->cCon);
     free(grafo->hash_map_list_size);
+    free(grafo->componenti_connesse_busy);
     free(grafo);
 }
 
@@ -248,8 +250,11 @@ int* bfs(grafo_t* grafo,int src,int* ret_length){
     int length=0;
     int* res = xmalloc(sizeof(int)*size,LINEA);
     bool* visitati = xmalloc(grafo->numero_nodi*sizeof(bool), LINEA);
+    for(int i=0;i<grafo->numero_nodi;i++){
+        visitati[i]=false;
+    }
     queue_node_t* head = queue_node_init(src,NULL); 
-    queue_node_t* tail = queue_node_init(src,NULL);
+    queue_node_t* tail = head;
     while(head!=NULL){
         queue_node_t* current = head;
         if(length>=size){
@@ -413,6 +418,12 @@ void mutex_destroy(pthread_mutex_t* mutexarr,int size){
         pthread_mutex_destroy(&mutexarr[i]);
     }
     free(mutexarr);
+}
+void cv_destroy(grafo_t* grafo){
+    for (int i=0;i<grafo->numero_nodi;i++){
+        xpthread_cond_destroy(&grafo->componenti_connesse_cv[i],LINEA);
+    }
+    free(grafo->componenti_connesse_cv);
 }
 
 //~funzioni hashmap

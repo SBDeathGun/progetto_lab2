@@ -83,6 +83,8 @@ pthread_mutex_t* mutex_init(int numero_mutex);
 
 void mutex_destroy(pthread_mutex_t* mutexarr,int size);
 
+void cv_destroy(grafo_t* grafo);
+
 //~funzioni vicini
 
 elemento** vicini_init(int numero_nodi);
