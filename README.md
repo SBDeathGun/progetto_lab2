@@ -25,3 +25,13 @@ Per quanto riguarda la rimozione degli archi uso un array di mutex per la hashma
 La funzione cancella arco per prima cosa prende l’hash dell’arco e controlla se esiste, poi prova a mettere la componente connessa in stato di busy per poterci lavorare. Se ci riesce continua l'esecuzione, altrimenti rilascia subito la lock della hashmap per evitare il wait while holding e si mette in wait sulla condition variable della componente connessa. Una volta acquisita la componente rilascia la lock sul buffer e rimuove l’arco sia dalla hashmap che dalla lista dei vicini, controllando se faceva parte della msf.
 
 Se non ne faceva parte, prendo il lock sul buffer, rimetto la componente connessa a false e faccio una broadcast a tutti quelli che stavano aspettando. Se invece l'arco faceva parte della msf, prendo la lock sul costo della msf per modificarlo e la rilascio subito. Successivamente lancio le bfs su U e V, che sono protette dal buffer delle componenti connesse, e controllo tramite la hashmap se esiste un arco che colleghi i nodi di LU e LV. Se ne esiste uno aggiorno la msf e rilascio la componente connessa come nel caso precedente, altrimenti aggiorno le componenti connesse usando un ulteriore lock e imposto a tutti i nodi di LU e LV l’indice minore delle rispettive nuove componenti.
+
+## Esempi di Parallelismo Effettivo
+
+Il sistema permette il lavoro in parallelo nei seguenti casi:
+
+- Archi in componenti diverse: Due thread possono cancellare archi appartenenti a componenti connesse differenti contemporaneamente, poiché i rispettivi busy flag sono indipendenti.
+
+- Archi in zone diverse della Hashmap: Grazie all'array di mutex sulla hashmap, thread che operano su archi con hash molto diversi non competono per lo stesso lock.
+
+- Lettura e Scrittura: Mentre un thread sta calcolando le BFS su una componente bloccata, altri thread possono tranquillamente rimuovere o aggiungere archi in altre parti del grafo che non coinvolgono quei nodi.
