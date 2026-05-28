@@ -168,17 +168,17 @@ bool cancella_arco(grafo_t* grafo,int u, int v){
         xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
         return false;
     }
+    int peso = arco->weight;
+    bool era_msf =arco->msf;
+    xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
     while(grafo->componenti_connesse_busy[grafo->cCon[u]]){
-        xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
         xpthread_cond_wait(&grafo->componenti_connesse_cv[grafo->cCon[u]],&grafo->componenti_buffer_lock,LINEA);
-        xpthread_mutex_lock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     }
     int comp =grafo->cCon[u]; 
     grafo->componenti_connesse_busy[comp] = true;
-    bool era_msf =arco->msf;
-    int peso = arco->weight;
     xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
+    xpthread_mutex_lock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     hash_remove(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size, u, v);
     vicini_remove(grafo->vicini,u,v);
     grafo->numero_archi--;
