@@ -75,7 +75,7 @@ il numero di posizioni della tabella non vuota, e la lunghezza media e massima d
 e poi numero di archi, numero di componenti connesse, costoMSF*/
 void stampa_statistiche(grafo_t* grafo);
 
-int* bfs(grafo_t* grafo,int src,int* lenght);
+int* bfs(grafo_t* grafo,int src,int* length,bool** bitmap);
 
 //~funzioni mutex
 

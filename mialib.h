@@ -14,6 +14,7 @@
 #include <pthread.h>
 #include <math.h>
 #include <limits.h>
+#include <stdatomic.h>
 
 
 
