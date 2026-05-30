@@ -38,6 +38,7 @@ typedef struct grafo_t{
     int numero_nodi;
 } grafo_t;
 
+//struct per implementare la Union-Find-Data-Struct
 typedef struct dsnode{
     struct dsnode* parent;
     int rank;
@@ -45,10 +46,18 @@ typedef struct dsnode{
     int min_id;
 }dsnode;
 
+//struct per implementare la queue (semplice nodo LL)
 typedef struct queue_node{
     int val;
     struct queue_node* next;
 }queue_node_t;
+
+//struct per stampare senza race condition l'operazione effettuata
+typedef struct stato_msf{
+    int numero_archi;
+    int numCoCo;
+    long costoMSF;
+}stato_msf;
 
 
 //inizializza la struct grafo_t prendendo i nodi e gli archi da un file
@@ -68,7 +77,7 @@ void msf(grafo_t* grafo,char* nomefile);
 
 /*cancella l'arco aggiornando componenti connesse hasmap e vicini e ricalcola la msf 
 ritorna 0 se e' stato cancellato un arco o -1 se l'arco non esiste*/
-bool cancella_arco(grafo_t* grafo,int u, int v);
+stato_msf* cancella_arco(grafo_t* grafo,int u, int v);
 
 /*stampa delle statistiche del grafo come 
 il numero di posizioni della tabella non vuota, e la lunghezza media e massima delle liste

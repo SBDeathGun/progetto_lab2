@@ -150,7 +150,7 @@ void msf(grafo_t* grafo,char* nomefile){
 
 }
 
-bool cancella_arco(grafo_t* grafo,int u, int v){
+stato_msf* cancella_arco(grafo_t* grafo,int u, int v){
     /*Se l'arco (u,v,w) non è nella MSF si cancella dal grafo (aggiornando gHash e vicini) e non ci sono altre operazioni da fare.
     Se l'arco è nella MSF lo si cancella dal grafo ma come effetto di questo la componente C contente u e v potrebbe essere spezzata in due componenti diverse. Si proceda nel seguente modo:
     si esegue una visita della componente contenente u e si costruisce la lista Lu dei nodi dell'albero di copertura 
@@ -161,12 +161,15 @@ bool cancella_arco(grafo_t* grafo,int u, int v){
     Se non esistono archi che collegano Lu con Lv allora queste diventano due componenti connesse diverse ed è necessario 
     aggiornare l'array cCon.
     */
+    if(u<0 || u>grafo->numero_nodi  || v<0 || v>grafo->numero_nodi){
+        return NULL;
+    }
     int key = hash_fun(u,v,grafo->hash_size);
     xpthread_mutex_lock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     arco_t* arco = hash_find(grafo->gHash, grafo->hash_size, u, v);
     if(arco==NULL){// controllo se l'arco esiste
         xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
-        return false;
+        return NULL;
     }
     //rilascio la lock per evitare wait while holding
     xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA); 
@@ -188,13 +191,15 @@ bool cancella_arco(grafo_t* grafo,int u, int v){
         grafo->componenti_connesse_busy[comp] = false;
         xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
         xpthread_cond_broadcast(&grafo->componenti_connesse_cv[comp],LINEA);
-        return false;
+        return NULL;
     }
+    stato_msf* res = xmalloc(sizeof(stato_msf),LINEA);
     int peso = arco->weight;
     bool era_msf =arco->msf;
     hash_remove(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size, u, v);
     vicini_remove(grafo->vicini,u,v);
     grafo->numero_archi--;
+    res->numero_archi=grafo->numero_archi;
     xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
 
     //se era un arco appartenente alla msf faccio operazioni per vedere se c'e' un altro candidato alla msf
@@ -287,19 +292,24 @@ bool cancella_arco(grafo_t* grafo,int u, int v){
             xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
 
         }
-
-
         
-            free(LU);
-            free(LV);
-            free(visitatiLU);
-            free(visitatiLV);
+        
+        free(LU);
+        free(LV);
+        free(visitatiLU);
+        free(visitatiLV);
     }
+    xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
+    res->numCoCo=grafo->numCoCo;
+    xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
+    xpthread_mutex_lock(&grafo->msf_lock, LINEA);
+    res->costoMSF=grafo->costoMSF;
+    xpthread_mutex_unlock(&grafo->msf_lock, LINEA);
     xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
     grafo->componenti_connesse_busy[comp] = false;
     xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
     xpthread_cond_broadcast(&grafo->componenti_connesse_cv[comp],LINEA);
-    return true;
+    return res;
 }
 
 int* bfs(grafo_t* grafo,int src,int* ret_length,bool** bitmap){
@@ -350,7 +360,7 @@ void stampa_statistiche(grafo_t* grafo){
         if(valore_max<grafo->hash_map_list_size[i])
             valore_max=grafo->hash_map_list_size[i];
     }
-    printf("Operazioni Terminate\n \
+    printf("Operazioni terminate\n \
         Numero di posizioni non vuote: %d\n \
         Lunghezza media liste: %lf\n \
         Lunghezza massima liste: %d\n%d %d %ld\n",posizioni_popolate,totale_length/posizioni_popolate,valore_max,grafo->numero_archi,grafo->numCoCo,grafo->costoMSF);//TODO massima lunghezza lista

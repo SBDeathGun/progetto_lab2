@@ -89,11 +89,13 @@ void* thread_routine(void* tmp){
             printf("+ %d %d %d 0\n",operazione->u,operazione->v, operazione->w);
             break;
         case 1:
-            if(!cancella_arco(buffer->grafo,operazione->u,operazione->v)){
+            stato_msf* stato =cancella_arco(buffer->grafo,operazione->u,operazione->v);
+            if(stato==NULL){
                 printf("- %d %d 0\n",operazione->u,operazione->v);
             }else{
                 printf("- %d %d %d %d %ld\n",operazione->u,operazione->v,
-                                          buffer->grafo->numero_archi,buffer->grafo->numCoCo,buffer->grafo->costoMSF);
+                                          stato->numero_archi,stato->numCoCo,stato->costoMSF);
+                free(stato);
             }
             break;
         }
