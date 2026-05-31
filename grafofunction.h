@@ -15,8 +15,6 @@ typedef struct elemento {
     int id;   // indice del nodo       
     int w;    // peso 
     bool msf; // true se questo arco appartiene alla MSF
-    bool visitato;
-
     struct elemento *next;
 } elemento;
 
@@ -84,6 +82,8 @@ il numero di posizioni della tabella non vuota, e la lunghezza media e massima d
 e poi numero di archi, numero di componenti connesse, costoMSF*/
 void stampa_statistiche(grafo_t* grafo);
 
+//bfs modificata che ritorna tutti i nodi visitati partendo da src attraversando solo nodi appartenenti alla msf
+//e ritorna anche una bitmap di chi e' stato visitato del tipo <indice,bool>
 int* bfs(grafo_t* grafo,int src,int* length,bool** bitmap);
 
 //~funzioni mutex
@@ -101,13 +101,16 @@ elemento** vicini_init(int numero_nodi);
 //inserisce elemento tra i vicini di un nodo in entrambe le liste
 void vicini_put(elemento** vicini, int u, int v, int w, bool msf);
 
+//funzione ausiliaria usata da vicini_put per inserire il nuovo elemento
 void vicini_put_aux(elemento** vicini, int u, int v, int w, bool msf);
 
 //rimuove elemento dai vicini di un nodo in entrambe le liste
 bool vicini_remove(elemento** vicini, int u, int v);
 
+//funzione ausiliaria usata da vicini_remove per rimuovere un elemento
 bool vicini_remove_aux(elemento** vicini, int u, int v);
 
+//funzione che dato un arco setta il flag della msf nella lista di adiacenza
 void vicini_set_msf(elemento** vicini, int u, int v, bool msf);
 
 void vicini_set_msf_aux(elemento** vicini, int u, int v, bool msf);
@@ -127,6 +130,7 @@ void hash_put(arco_t** gHash, int* hash_map_list_size, int hash_size, int u, int
 //rimuove arco nell'hashmap
 bool hash_remove(arco_t** gHash, int* hash_map_list_size, int hash_size, int u, int v);
 
+//trova e restituisce arco nella hashmap
 arco_t* hash_find(arco_t** gHash, int hash_size, int u, int v);
 
 void hashmap_destroy(arco_t ** gHash,int hash_size);
@@ -138,13 +142,16 @@ int left(int index);
 int right(int index);
 void swap(operazione_t** heap, int a, int b);
 
-
+//operazione di inserimento del heap
 void min_heap_push(operazione_t*** heap,int* size, int* length, operazione_t* op);
 
+//operazione ausiliaria alla heap_push che fa risalire il nodo appena inserito per mantenere la proprieta' di heap
 void swim(operazione_t** heap,int index_nodo);
 
+//operazione che rimuove e ritorna radice del heap 
 operazione_t* min_heap_pop(operazione_t** heap, int* size, int* length);
 
+//operazione ausiliaria alla heap_pop che fa scendere il nodo foglia messo come radice dell'albero per mantenre la proprieta' di heap
 void sink(operazione_t** heap,int length, int index_nodo);
 
 //~funzioni disjoint-sets
@@ -162,6 +169,7 @@ void set_destroy(dsnode** dsset, int size);
 
 //~funzioni queue
 
+//inizializzazione nodo della queue
 queue_node_t* queue_node_init(int val,queue_node_t* next);
 
 #endif

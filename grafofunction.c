@@ -66,7 +66,6 @@ elemento* elemento_init (int id, int w,bool msf){
     nodo->id=id;
     nodo->w=w;
     nodo->msf=msf;
-    nodo->visitato=false;
     nodo->next=NULL;
     return nodo;
 }
