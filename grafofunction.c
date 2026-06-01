@@ -139,8 +139,6 @@ void msf(grafo_t* grafo,char* nomefile){
     for (int i=0;i<grafo->numero_nodi;i++){
         grafo->cCon[i]=findset(dsset[i])->min_id;
     }
-    for(int i=0;i<grafo->numCoCo;i++){
-    }
 
     free(min_heap);
     set_destroy(dsset,grafo->numero_nodi);
@@ -322,8 +320,6 @@ int* bfs(grafo_t* grafo,int src,int* ret_length,bool** bitmap){
     for(int i=0;i<grafo->numero_nodi;i++){
         visitati[i]=false;
     }
-/*     queue_node_t* head = queue_node_init(src,NULL); 
-    queue_node_t* tail = head; */
     queue[front]=src;
     visitati[src]=true;
     while(nelementi!=0){
@@ -705,13 +701,5 @@ void set_destroy(dsnode** dsset,int size){
         free(dsset[i]);
     }
     free(dsset);
-}
-
-
-queue_node_t* queue_node_init(int val,queue_node_t* next){
-    queue_node_t* res = xmalloc(sizeof(queue_node_t),LINEA);
-    res->val=val;
-    res->next = next;
-    return res;
 }
 

@@ -44,11 +44,6 @@ typedef struct dsnode{
     int min_id;
 }dsnode;
 
-//struct per implementare la queue (semplice nodo LL)
-typedef struct queue_node{
-    int val;
-    struct queue_node* next;
-}queue_node_t;
 
 //struct per stampare senza race condition l'operazione effettuata
 typedef struct stato_msf{
@@ -166,10 +161,5 @@ dsnode* findset(dsnode* u);
 void mergesets(dsnode* u, dsnode* v);
 
 void set_destroy(dsnode** dsset, int size);
-
-//~funzioni queue
-
-//inizializzazione nodo della queue
-queue_node_t* queue_node_init(int val,queue_node_t* next);
 
 #endif
