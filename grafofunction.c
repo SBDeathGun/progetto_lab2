@@ -316,32 +316,38 @@ int* bfs(grafo_t* grafo,int src,int* ret_length,bool** bitmap){
     int length=0;
     int* res = xmalloc(sizeof(int)*size,LINEA);
     bool* visitati = xmalloc(grafo->numero_nodi*sizeof(bool), LINEA);
+    int* queue = xmalloc(grafo->numero_nodi*sizeof(int), LINEA);
+    int front=0,last=1;
+    int nelementi=1;
     for(int i=0;i<grafo->numero_nodi;i++){
         visitati[i]=false;
     }
-    queue_node_t* head = queue_node_init(src,NULL); 
-    queue_node_t* tail = head;
+/*     queue_node_t* head = queue_node_init(src,NULL); 
+    queue_node_t* tail = head; */
+    queue[front]=src;
     visitati[src]=true;
-    while(head!=NULL){
-        queue_node_t* current = head;
+    while(nelementi!=0){
+        int current = queue[front];
+        front = (front+1)%grafo->numero_nodi;
+        nelementi--;
         if(length>=size){
             size*=2;
             res = xrealloc(res,sizeof(int)*size,LINEA);
         }
-        res[length]=current->val;
+        res[length]=current;
         length++;
-        elemento* vicini = grafo->vicini[current->val];
+        elemento* vicini = grafo->vicini[current];
         while(vicini!=NULL){
             if(!(visitati[vicini->id]) && vicini->msf){
                 visitati[vicini->id]=true;
-                tail->next=queue_node_init(vicini->id,NULL);
-                tail = tail->next;
+                queue[last]=vicini->id;
+                last=(last+1)%grafo->numero_nodi;
+                nelementi++;
             }
             vicini = vicini->next;
         }
-        head = current->next;
-        free(current);
     }
+    free(queue);
     *ret_length = length;
     *bitmap = visitati;
     return res;
