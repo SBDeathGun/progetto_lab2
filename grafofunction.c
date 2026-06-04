@@ -24,7 +24,7 @@
 grafo_t* grafo_init(int hash_size, int numero_mutex_hashmap){
     grafo_t* grafo = xmalloc(sizeof(grafo_t),LINEA);
     grafo->hash_size= hash_size;
-    grafo->gHash = hash_init(hash_size,&grafo->hash_map_list_size);
+    grafo->gHash = hash_init(hash_size);
     grafo->numero_mutex_hashmap=numero_mutex_hashmap;
     grafo->mutex_hash_map=mutex_init(numero_mutex_hashmap);
     grafo->costoMSF=0;
@@ -41,9 +41,10 @@ void grafo_destroy(grafo_t* grafo){
     hashmap_destroy(grafo->gHash,grafo->hash_size);
     vicini_destroy(grafo->vicini,grafo->numero_nodi);
     mutex_destroy(grafo->mutex_hash_map,grafo->numero_mutex_hashmap);
+    pthread_mutex_destroy(&grafo->msf_lock);
+    pthread_mutex_destroy(&grafo->componenti_buffer_lock);
     cv_destroy(grafo);
     free(grafo->cCon);
-    free(grafo->hash_map_list_size);
     free(grafo->componenti_connesse_busy);
     free(grafo);
 }
@@ -123,12 +124,12 @@ void msf(grafo_t* grafo,char* nomefile){
 
         if(uset!=vset){
             mergesets(dsset[op->u],dsset[op->v]);
-            hash_put(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size,op->u,op->v,op->w,true);
+            hash_put(grafo->gHash, grafo->hash_size,op->u,op->v,op->w,true);
             vicini_put(grafo->vicini,op->u,op->v,op->w,true);
             grafo->costoMSF += op->w;
             grafo->numCoCo--;
         }else{
-            hash_put(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size,op->u,op->v,op->w,false);
+            hash_put(grafo->gHash, grafo->hash_size,op->u,op->v,op->w,false);
             vicini_put(grafo->vicini,op->u,op->v,op->w,false);
         }
         free(op);
@@ -156,7 +157,7 @@ stato_msf* cancella_arco(grafo_t* grafo,int u, int v){
     Se non esistono archi che collegano Lu con Lv allora queste diventano due componenti connesse diverse ed è necessario 
     aggiornare l'array cCon.
     */
-    if(u<0 || u>grafo->numero_nodi  || v<0 || v>grafo->numero_nodi){
+    if(u<0 || u>=grafo->numero_nodi  || v<0 || v>=grafo->numero_nodi){
         return NULL;
     }
     int key = hash_fun(u,v,grafo->hash_size);
@@ -194,7 +195,7 @@ stato_msf* cancella_arco(grafo_t* grafo,int u, int v){
     stato_msf* res = xmalloc(sizeof(stato_msf),LINEA);//inizializzo varibile di ritorno
     int peso = arco->weight;
     bool era_msf =arco->msf;
-    hash_remove(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size, u, v);
+    hash_remove(grafo->gHash, grafo->hash_size, u, v);
     vicini_remove(grafo->vicini,u,v);
     grafo->numero_archi--;
     res->numero_archi=grafo->numero_archi;
@@ -360,18 +361,43 @@ void stampa_statistiche(grafo_t* grafo){
     int posizioni_popolate=0;
     double totale_length=0;
     int valore_max=0;
+    int numero_archi=0;
+    long costoMSF=0;
+    int numcCon=0;
     for(int i=0;i<grafo->hash_size;i++){
-        totale_length+=grafo->hash_map_list_size[i];
-        if(grafo->hash_map_list_size[i]!=0){
+        if(grafo->gHash[i]!=NULL){
             posizioni_popolate++;
+            int cnt = 0;
+            arco_t* current = grafo->gHash[i]; 
+            while(current!=NULL){
+                cnt++;
+                totale_length++;
+                numero_archi++;
+                if(current->msf){
+                    costoMSF+=current->weight;
+                }
+                current = current->next;
+            }
+            if(cnt>valore_max)
+                valore_max=cnt;
         }
-        if(valore_max<grafo->hash_map_list_size[i])
-            valore_max=grafo->hash_map_list_size[i];
     }
-    printf("Operazioni terminate\n \
-        Numero di posizioni non vuote: %d\n \
-        Lunghezza media liste: %lf\n \
-        Lunghezza massima liste: %d\n%d %d %ld\n",posizioni_popolate,totale_length/posizioni_popolate,valore_max,grafo->numero_archi,grafo->numCoCo,grafo->costoMSF);//TODO massima lunghezza lista
+    bool* visti = xmalloc(sizeof(bool)*grafo->numero_nodi,LINEA);
+    for(int i = 0; i<grafo->numero_nodi;i++){
+        visti[i]=false;
+    }
+    for(int i=0;i<grafo->numero_nodi; i++){
+        if(!visti[grafo->cCon[i]]){
+            numcCon++;
+            visti[grafo->cCon[i]]=true;
+        }
+    }
+    free(visti);
+    printf("Operazioni terminate\n");
+    printf("Numero posizioni non vuote: %d\n", posizioni_popolate);
+    printf("Lunghezza media liste: %f\n", totale_length / posizioni_popolate);
+    printf("Lunghezza massima liste: %d\n", valore_max);
+    printf("%d %d %ld\n", numero_archi, numcCon, costoMSF);
 }
 
 //~funzioni vicini
@@ -504,12 +530,10 @@ void cv_destroy(grafo_t* grafo){
 
 //~funzioni hashmap
 
-arco_t** hash_init(int hash_size,int** hash_map_list_size){
+arco_t** hash_init(int hash_size){
     arco_t** hashmap = xmalloc(sizeof(arco_t*)*hash_size,LINEA);
-    (*hash_map_list_size) = xmalloc(sizeof(int)*hash_size,LINEA);
     for(int i=0; i<hash_size;i++){
         hashmap[i]=NULL;
-        (*hash_map_list_size)[i]=0;
     }
 
     return hashmap;
@@ -526,11 +550,10 @@ int hash_fun(int u, int v,int hashsize){
     return key%hashsize;
 }
 
-void hash_put(arco_t** gHash, int* hash_map_list_size, int hash_size, int u,int v, int w, bool msf){
+void hash_put(arco_t** gHash, int hash_size, int u,int v, int w, bool msf){
     if(hash_find(gHash,hash_size,u,v)==NULL){
         arco_t* arco = arco_init(u,v,w,msf);
         int key = hash_fun(arco->u,arco->v,hash_size);
-        hash_map_list_size[key]++;
         if(gHash[key]==NULL){
             gHash[key]=arco;
         }else{
@@ -540,7 +563,7 @@ void hash_put(arco_t** gHash, int* hash_map_list_size, int hash_size, int u,int 
     }
 }
 
-bool hash_remove(arco_t** gHash,int* hash_map_list_size,int hash_size, int u, int v){
+bool hash_remove(arco_t** gHash,int hash_size, int u, int v){
     int key = hash_fun(u,v,hash_size);
     arco_t* current= gHash[key];
     arco_t* prec = NULL;
@@ -559,7 +582,6 @@ bool hash_remove(arco_t** gHash,int* hash_map_list_size,int hash_size, int u, in
     }else{ // target non e' in testa
         prec->next=current->next;
     }
-    hash_map_list_size[key]--;
     free(current);
     return true;
 }

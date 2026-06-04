@@ -26,7 +26,6 @@ typedef struct grafo_t{
     bool* componenti_connesse_busy;
     pthread_cond_t* componenti_connesse_cv;
     int hash_size;
-    int* hash_map_list_size;
     int numero_mutex_hashmap;
     pthread_mutex_t msf_lock;
     int *cCon;          // array delle componenti connesse
@@ -117,13 +116,13 @@ void vicini_destroy(elemento** vicini,int size);
 //esegue l'hash per assegnare la posizione sull'hashmap
 int hash_fun(int u, int v,int hashsize);
 
-arco_t** hash_init(int hash_size,int** hash_map_list_size);
+arco_t** hash_init(int hash_size);
 
 //inserisce arco nell'hashmap risolvendo le collisioni tramite LL inserimento sempre in testa
-void hash_put(arco_t** gHash, int* hash_map_list_size, int hash_size, int u, int v,int w, bool msf);
+void hash_put(arco_t** gHash, int hash_size, int u, int v,int w, bool msf);
 
 //rimuove arco nell'hashmap
-bool hash_remove(arco_t** gHash, int* hash_map_list_size, int hash_size, int u, int v);
+bool hash_remove(arco_t** gHash, int hash_size, int u, int v);
 
 //trova e restituisce arco nella hashmap
 arco_t* hash_find(arco_t** gHash, int hash_size, int u, int v);
