@@ -4,12 +4,12 @@
 #include "mialib.h"
 #include "grafofunction.h"
 
-
+//buffer condiviso tra i threa per poter fare le operazioni
 typedef struct {
     grafo_t* grafo;
     operazione_t** buffer;
-    int last;
-    int front;
+    int last;//indice inserimento
+    int front;//indice elemento da rimuovere
     int buffer_size;
     pthread_mutex_t buffer_lock;
     sem_t free_slots;

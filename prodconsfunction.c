@@ -82,13 +82,13 @@ void* thread_routine(void* tmp){
         operazione=pop(buffer);
         switch (operazione->operazione)
         {
-        case -1:
+        case -1://caso fine operazioni
             free(operazione);
             return NULL;
-        case 0:
+        case 0://caso aggiunta arco
             printf("+ %d %d %d 0\n",operazione->u,operazione->v, operazione->w);
             break;
-        case 1:
+        case 1://caso cancella arco
             stato_msf* stato =cancella_arco(buffer->grafo,operazione->u,operazione->v);
             if(stato==NULL){
                 printf("- %d %d 0\n",operazione->u,operazione->v);
@@ -129,10 +129,12 @@ void producer_routine(grafo_t* grafo, char* nomefile,int numero_thread,int buffe
     pthread_t* threads = (pthread_t*)xmalloc(numero_thread*sizeof(pthread_t),LINEA);
     buffer_condiviso* buffer = buffer_condiviso_init(grafo,buffer_size);
     
+    //creazione thread
     for(int i=0;i<numero_thread;i++){
         xpthread_create(&threads[i],NULL,&thread_routine,buffer,LINEA);
     }
 
+    //lettura file e caricamento buffer
     FILE* fileoperazioni = xfopen(nomefile,"r",LINEA);
     char operazione;
     int u, v, w;
@@ -144,12 +146,12 @@ void producer_routine(grafo_t* grafo, char* nomefile,int numero_thread,int buffe
         push(buffer,elemento);
     }
 
-
+    //inserimento operazioni sentinelle per stoppare i thread
     for (int i = 0;i<numero_thread;i++){
         push(buffer,operazione_init('.',-1,-1,-1));
     }
     
-    
+    //join dei thread per far eliminare il TCB dalla memoria
     for (int i = 0;i<numero_thread;i++){
         xpthread_join(threads[i],NULL,LINEA);
     }

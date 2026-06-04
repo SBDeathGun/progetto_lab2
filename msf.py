@@ -10,7 +10,7 @@ class Nodo:
     costo:int
     def __init__(self, id):
         self.id = id
-        self.adiacenti = {} # Usiamo un dizionario {dest: peso} per gestire rimozioni facili
+        self.adiacenti = {} 
         self.parent = None
         self.costo=float('inf')
 
@@ -66,22 +66,21 @@ class Grafo:
                 # Per ogni nuova componente, il nodo di partenza ha costo 0
                 self.nodi[id_partenza].costo = 0
                 
-                # La frontiera ora è gestita come Prim Eager
                 # Usiamo un heap, ma estraiamo solo se il peso è quello aggiornato
                 frontiera = [(0, id_partenza)]
                 
                 while frontiera:
-                    # 1. Estrai il nodo con il costo minimo (il tuo "elemento")
+                    #Estrazione del nodo con il costo minimo
                     d_u, u = heapq.heappop(frontiera)
                     
                     if u in visitati:
                         continue
                     
-                    # 2. "Cattura" il nodo nella MSF
+                    #"Cattura" il nodo nella MSF
                     visitati.add(u)
                     self.costo_msf += d_u
                     
-                    # 3. Rilassamento degli archi 
+                    #Rilassamento degli archi 
                     for v_id, peso in self.nodi[u].adiacenti.items():
                         if v_id not in visitati:
                             # Se troviamo un arco verso v_id più economico di quello attuale
@@ -102,7 +101,6 @@ def main(argv):
     
     grafo = Grafo()
 
-    # 1. Lettura Grafo
     if os.path.exists(file_g):
         with open(file_g, 'r') as f:
             for linea in f:
@@ -115,7 +113,6 @@ def main(argv):
                     for i in range(n_nodi + 1):
                         grafo.crea_nodo(i)
 
-    # 2. Lettura Operazioni (Fondamentale gestire + e -)
     if os.path.exists(file_a):
         with open(file_a, 'r') as f:
             for linea in f:
@@ -126,10 +123,8 @@ def main(argv):
                 elif token[0] == '-':
                     grafo.rimuovi_arco(int(token[1]), int(token[2]))
 
-    # 3. Calcolo
     grafo.calcola_msf()
 
-    # 4. Output (Numero Archi REALI, Num Componenti, Costo MSF)
     print(f"{grafo.conta_archi()} {grafo.num_coco} {grafo.costo_msf}")
 
 if __name__ == "__main__":

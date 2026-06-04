@@ -3,7 +3,6 @@
 
 
 /*typedef struct grafo_t{
-typedef struct grafo_t{
     arco_t **gHash;       // tabella hash (array di liste di archi)
     elemento **vicini;  // array di liste di adiacenza
     pthread_mutex_t* mutex_hash_map;
@@ -18,7 +17,6 @@ typedef struct grafo_t{
     long costoMSF;      // costo della MSF
     int numero_archi; 
     int numero_nodi;
-} grafo_t;
 } grafo_t;*/
 
 
@@ -90,7 +88,7 @@ void msf(grafo_t* grafo,char* nomefile){
             switch (operazione){
                 case 'c':
                 break;
-                case 'p':
+                case 'p': // caso nodi
                 sscanf(line," %*c %*s %d %d",&grafo->numero_nodi,&grafo->numero_archi);
                 grafo->numero_nodi+=1;
                 grafo->vicini=vicini_init(grafo->numero_nodi);
@@ -106,10 +104,10 @@ void msf(grafo_t* grafo,char* nomefile){
                     }
                     break;
                     default:
-                if (operazione == 'a'){
+                if (operazione == 'a'){ // caso archi
                     op = xmalloc(sizeof(operazione_t),LINEA);
                         sscanf(line," %*c %d %d %d",&op->u,&op->v,&op->w);
-                        min_heap_push(&min_heap,&size_heap,&length_heap,op);//inserisco archi nell min-heap
+                        min_heap_push(&min_heap,&size_heap,&length_heap,op); // inserisco archi nell min-heap
                     }
                     break;
                 }
@@ -118,7 +116,7 @@ void msf(grafo_t* grafo,char* nomefile){
             }
         }
 
-
+    // popolazione archi, calcolo msf, gestione componenti connesse
     while((op = min_heap_pop(min_heap,&size_heap,&length_heap))!=NULL){
         dsnode* uset = findset(dsset[op->u]); 
         dsnode* vset = findset(dsset[op->v]);
@@ -135,7 +133,7 @@ void msf(grafo_t* grafo,char* nomefile){
         }
         free(op);
     }
-
+    //popolazione array componenti connesse 
     for (int i=0;i<grafo->numero_nodi;i++){
         grafo->cCon[i]=findset(dsset[i])->min_id;
     }
@@ -162,25 +160,28 @@ stato_msf* cancella_arco(grafo_t* grafo,int u, int v){
         return NULL;
     }
     int key = hash_fun(u,v,grafo->hash_size);
+    // controllo se l'arco esiste
     xpthread_mutex_lock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     arco_t* arco = hash_find(grafo->gHash, grafo->hash_size, u, v);
-    if(arco==NULL){// controllo se l'arco esiste
+    if(arco==NULL){
         xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
         return NULL;
     }
     //rilascio la lock per evitare wait while holding
     xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA); 
     
-    //acquisisco la bitmap delle componenti connesse e setto la componente connessa dell'arco a true
+    //acquisisco l'array di flag delle componenti connesse e setto la componente connessa dell'arco a true
     xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
     while(grafo->componenti_connesse_busy[grafo->cCon[u]]){
+        //se la componente e' busy mi metto in wait sulla cv della componente
         xpthread_cond_wait(&grafo->componenti_connesse_cv[grafo->cCon[u]],&grafo->componenti_buffer_lock,LINEA);
     }
     int comp =grafo->cCon[u]; 
     grafo->componenti_connesse_busy[comp] = true;
     xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
     
-    //acquisisco la lock sulla hashmap e controllo che qualcun'altro abbia cancellato l'arco e cancello l'arco
+    //acquisisco la lock sulla hashmap e controllo che qualcun'altro abbia cancellato l'arco
+    // e cancello l'arco
     xpthread_mutex_lock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
     if(hash_find(grafo->gHash, grafo->hash_size, u, v)==NULL){
         xpthread_mutex_unlock(&grafo->mutex_hash_map[key%grafo->numero_mutex_hashmap],LINEA);
@@ -190,7 +191,7 @@ stato_msf* cancella_arco(grafo_t* grafo,int u, int v){
         xpthread_cond_broadcast(&grafo->componenti_connesse_cv[comp],LINEA);
         return NULL;
     }
-    stato_msf* res = xmalloc(sizeof(stato_msf),LINEA);
+    stato_msf* res = xmalloc(sizeof(stato_msf),LINEA);//inizializzo varibile di ritorno
     int peso = arco->weight;
     bool era_msf =arco->msf;
     hash_remove(grafo->gHash, grafo->hash_map_list_size, grafo->hash_size, u, v);
@@ -268,6 +269,7 @@ stato_msf* cancella_arco(grafo_t* grafo,int u, int v){
         }else{
             int umin=INT_MAX;
             int vmin=INT_MAX;
+            //calcolo l'indice delle nuove componenti connesse
             for(int i=0;i<LV_length;i++){
                 if(LV[i]<vmin){
                     vmin=LV[i];
@@ -296,16 +298,21 @@ stato_msf* cancella_arco(grafo_t* grafo,int u, int v){
         free(visitatiLU);
         free(visitatiLV);
     }
+    //aggiorno il valore di ritorno, risetto il flag a false chiamo la broadcast e ritorno
     xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
     res->numCoCo=grafo->numCoCo;
     xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
+
     xpthread_mutex_lock(&grafo->msf_lock, LINEA);
     res->costoMSF=grafo->costoMSF;
     xpthread_mutex_unlock(&grafo->msf_lock, LINEA);
+    
     xpthread_mutex_lock(&grafo->componenti_buffer_lock,LINEA);
     grafo->componenti_connesse_busy[comp] = false;
     xpthread_mutex_unlock(&grafo->componenti_buffer_lock,LINEA);
+    
     xpthread_cond_broadcast(&grafo->componenti_connesse_cv[comp],LINEA);
+    
     return res;
 }
 
@@ -386,7 +393,7 @@ void vicini_put_aux(elemento** vicini, int u, int v, int w, bool msf){
     elemento* nodo = elemento_init(v,w, msf);
     elemento* current = vicini[u];
     elemento* prec=NULL;
-    if(current==NULL){//se non esiste la lista
+    if(current==NULL){ // se non esiste la lista
         vicini[u] = nodo;
         return;
     }
@@ -394,23 +401,23 @@ void vicini_put_aux(elemento** vicini, int u, int v, int w, bool msf){
         while(true){
             if(current->id == v){
                 free(nodo);
-                break; //esiste gia nella lista vicini
+                break; // esiste gia nella lista vicini
             }
-            if(current->id>v){//devo inserire il nodo prima di current
-                if(prec==NULL){//se current e' la head
+            if(current->id>v){ // devo inserire il nodo prima di current
+                if(prec==NULL){ // se current e' la head
                     vicini[u]=nodo;
                     nodo->next=current;
-                }else{//se current e' in mezzo
+                }else{ // se current e' in mezzo
                     prec->next=nodo;
                     nodo->next=current;
                 }
                 break;
             }
-            if(current->next==NULL){//se arrivo alla fine della lista
+            if(current->next==NULL){ // se arrivo alla fine della lista
                 current->next=nodo;
                 break;
             }
-            //aggiorno i puntatori
+            // aggiorno i puntatori
             prec=current;
             current=prec->next;
         }
@@ -427,16 +434,16 @@ bool vicini_remove_aux(elemento** vicini, int u, int v){
     if (current == NULL) {
         return false;
     }
-    while(current->id!=v){//esco dal ciclo se trovo il target
-        if(current->next==NULL){//esco dalla funzione se non trovo il target
+    while(current->id!=v){ // esco dal ciclo se trovo il target
+        if(current->next==NULL){ // esco dalla funzione se non trovo il target
             return false;
         }
         prec=current;
         current=prec->next;
     }
-    if(prec==NULL){//rimuovo la testa
+    if(prec==NULL){ // rimuovo la testa
         vicini[u]=current->next;
-    }else{//target non e' in testa
+    }else{ // target non e' in testa
         prec->next=current->next;
         }
     
@@ -547,9 +554,9 @@ bool hash_remove(arco_t** gHash,int* hash_map_list_size,int hash_size, int u, in
         prec=current;
         current=prec->next;
     }
-    if(prec==NULL){//rimuovo la testa
+    if(prec==NULL){ // rimuovo la testa
         gHash[key]=current->next;
-    }else{//target non e' in testa
+    }else{ // target non e' in testa
         prec->next=current->next;
     }
     hash_map_list_size[key]--;
@@ -562,7 +569,7 @@ arco_t* hash_find(arco_t** gHash, int hash_size, int u, int v){
     arco_t* current= gHash[key];
     if(current!=NULL){
         while(!((current->u == u && current->v == v) || (current->u == v && current->v == u))){
-        if(current->next==NULL){//esco dalla funzione se non trovo il target
+        if(current->next==NULL){ // esco dalla funzione se non trovo il target
             return NULL;
         }
         current=current->next;
@@ -677,12 +684,12 @@ dsnode* findset(dsnode* u){
 void mergesets(dsnode* u, dsnode* v){
     dsnode* uset = findset(u);
     dsnode* vset = findset(v);
-    if(uset==vset){//sono nello stesso set
+    if(uset==vset){ // sono nello stesso set
         return;
     }
 
 
-    if(uset->rank<vset->rank) {//se il rank del primo e' minore del secondo swappo
+    if(uset->rank<vset->rank) { // se il rank del primo e' minore del secondo swappo
         dsnode* tmp = uset; 
         uset=vset; 
         vset=tmp;
@@ -692,7 +699,7 @@ void mergesets(dsnode* u, dsnode* v){
     if(uset->min_id>vset->min_id)
         uset->min_id=vset->min_id;
     
-    if(uset->rank==vset->rank)//se il rank e' uguale allora il primo set deve aumentare di 1 perche' aumenta l'altezza
+    if(uset->rank==vset->rank) // se il rank e' uguale allora il primo set deve aumentare di 1 perche' aumenta l'altezza
         uset->rank+=1;
 }
 
