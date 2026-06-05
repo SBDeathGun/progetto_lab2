@@ -81,7 +81,7 @@ void msf(grafo_t* grafo,char* nomefile){
     int size_heap = 10;
     int length_heap=0;
     operazione_t** min_heap = xmalloc(sizeof(operazione_t*)*size_heap,LINEA);
-    dsnode** dsset;
+    dsnode** dsset=NULL;
     operazione_t* op;
     char operazione;
     while(getline(&line,&sizeline,file)>=0){
@@ -392,10 +392,11 @@ void stampa_statistiche(grafo_t* grafo){
             visti[grafo->cCon[i]]=true;
         }
     }
+    double media = (posizioni_popolate > 0) ? totale_length / posizioni_popolate : 0.0;
     free(visti);
     printf("Operazioni terminate\n");
     printf("Numero posizioni non vuote: %d\n", posizioni_popolate);
-    printf("Lunghezza media liste: %f\n", totale_length / posizioni_popolate);
+    printf("Lunghezza media liste: %f\n", media);
     printf("Lunghezza massima liste: %d\n", valore_max);
     printf("%d %d %ld\n", numero_archi, numcCon, costoMSF);
 }

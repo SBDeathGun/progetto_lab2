@@ -46,6 +46,7 @@ operazione_t* operazione_init(char operazione,int u,int v, int w){
         break;
     case '-':
         terna->operazione=1;
+        terna->w=-1;
         break;
     default:
         xtermina("errore nel file delle operazioni",LINEA);
